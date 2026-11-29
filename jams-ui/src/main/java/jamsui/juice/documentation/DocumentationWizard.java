@@ -25,12 +25,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import javax.xml.parsers.DocumentBuilderFactory;
-import javax.xml.transform.Transformer;
-import javax.xml.transform.TransformerFactory;
-import javax.xml.transform.dom.DOMSource;
-import javax.xml.transform.stream.StreamResult;
-import javax.xml.transform.stream.StreamSource;
 import org.w3c.dom.Document;
 import org.apache.commons.io.IOUtils;
 import org.apache.fop.apps.FOPException;
@@ -50,36 +44,6 @@ public class DocumentationWizard {
 
     private static File docBookXSL(String docBookHome) {
         return new File(docBookHome, "docbook/fo/docbook.xsl");
-    }
-
-    // Transforms the generated DocBook XML (with XIncludes resolved) into
-    // XSL-FO using the DocBook stylesheets and the Java XSLT processor
-    private void runXSLTProcessor(String docBookHome, String documentationHome, String outputXML) throws DocumentationException {
-        log.fine("running XSLT processor");
-
-        File xsl = docBookXSL(docBookHome);
-        if (!xsl.exists()) {
-            throw new DocumentationException(DocumentationExceptionCause.docBookXSLNotExisting);
-        }
-
-        try {
-            DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
-            dbf.setNamespaceAware(true);
-            dbf.setXIncludeAware(true);
-            File xmlFile = new File(outputXML);
-            Document doc = dbf.newDocumentBuilder().parse(xmlFile);
-
-            TransformerFactory tf = TransformerFactory.newInstance();
-            Transformer transformer = tf.newTransformer(new StreamSource(xsl));
-            // write via a stream: Xalan 2.6 cannot open a StreamResult given as File
-            try (OutputStream out = new java.io.BufferedOutputStream(
-                    new java.io.FileOutputStream(new File(documentationHome, "tmp.fo")))) {
-                transformer.transform(new DOMSource(doc, xmlFile.toURI().toString()), new StreamResult(out));
-            }
-        } catch (Exception e) {
-            log.log(Level.SEVERE, "XSLT processing failed", e);
-            throw new DocumentationException(DocumentationExceptionCause.unknownError, e.toString());
-        }
     }
 
     static class MyCommandLineOptions extends CommandLineOptions {
@@ -175,10 +139,12 @@ public class DocumentationWizard {
         return dir.isDirectory() ? dir.getAbsoluteFile() : null;
     }
 
-    // Runs Apache FOP in a separate JVM: rendering MathML with JEuclid needs
-    // DOM event interfaces that can only be added to java.xml at JVM start
-    private String runApacheFOP(String inputFile, String outputFile, String optionalLibaries) throws DocumentationException {
-        log.fine("running Apache FOP");
+    // Runs the XSLT transformation and Apache FOP in a separate JVM
+    // (DocumentationRenderer): the result does not depend on the state of the
+    // JUICE process, and rendering MathML with JEuclid needs DOM event
+    // interfaces that can only be added to java.xml at JVM start
+    private void runRenderer(String inputXML, File xsl, String foFile, String pdfFile, String optionalLibaries) throws DocumentationException {
+        log.fine("running XSLT processor and Apache FOP");
 
         List<String> cmd = new ArrayList<>();
         cmd.add(new File(System.getProperty("java.home"), "bin/java").getAbsolutePath());
@@ -195,12 +161,12 @@ public class DocumentationWizard {
         }
         cmd.add("-cp");
         cmd.add(System.getProperty("java.class.path"));
-        cmd.add("org.apache.fop.cli.Main");
-        cmd.add("-fo");
-        cmd.add(inputFile);
-        cmd.add("-pdf");
-        cmd.add(outputFile);
-        log.finest("FOP command: " + cmd);
+        cmd.add(DocumentationRenderer.class.getName());
+        cmd.add(inputXML);
+        cmd.add(xsl.getAbsolutePath());
+        cmd.add(foFile);
+        cmd.add(pdfFile);
+        log.finest("renderer command: " + cmd);
 
         ProcessBuilder pb = new ProcessBuilder(cmd);
         pb.redirectErrorStream(true);
@@ -222,7 +188,6 @@ public class DocumentationWizard {
         if (exitCode != 0) {
             throw new DocumentationException(DocumentationExceptionCause.ApacheFOPFailed, output.toString());
         }
-        return null;
         /*System.setProperty("fop.optional.lib", optionalLibaries);
         try {
             forbidSystemExitCall();
@@ -316,8 +281,8 @@ public class DocumentationWizard {
 
         try {
 
-            runXSLTProcessor(docBookHome, documentationOutputDir.getAbsolutePath(), documentationOutputXML);
-            runApacheFOP(documentationOutputDir + "/tmp.fo", documentationHome + "/" + Bundle.resources.getString("Filename") + ".pdf", this.properties.getProperty("libs"));
+            runRenderer(documentationOutputXML, docBookXSL(docBookHome), documentationOutputDir + "/tmp.fo",
+                    documentationHome + "/" + Bundle.resources.getString("Filename") + ".pdf", this.properties.getProperty("libs"));
 
         } catch (Throwable t) {
             log.log(Level.SEVERE, "Error during XLST processing", t);
