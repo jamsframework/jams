@@ -1,5 +1,5 @@
-<?xml version="1.0" encoding="UTF-8" standalone="no"?>
-<model author="Peter Krause" date="2006-01-31 00:00" helpbaseurl="http://jams.uni-jena.de/jamswiki" name="J2K" version="3.17">
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<model author="Peter Krause" date="2006-01-31 00:00" helpbaseurl="http://jams.uni-jena.de/jamswiki" name="J2K" version="4.1">
     <description><![CDATA[The standard J2K hydrological model]]></description>
     <var name="workspaceDirectory" value=""/>
     <launcher>
@@ -336,7 +336,7 @@
             <var name="value" value="0"/>
         </component>
         <contextcomponent class="jams.components.core.Context" enabled="true" name="TSInput" version="1.0_0">
-            <component class="jams.components.io.TSDataStoreReader" enabled="true" name="TmeanDataReader" version="1.3">
+            <component class="jams.components.io.TSDataStoreReader" enabled="true" name="TmeanDataReader" version="1.4">
                 <var attribute="dataArrayTmean" context="J2K" name="dataArray"/>
                 <var attribute="elevationTmean" context="J2K" name="elevation"/>
                 <var attribute="yCoordTmean" context="J2K" name="yCoord"/>
@@ -346,7 +346,7 @@
                 <var attribute="timeInterval" context="J2K" name="timeInterval"/>
                 <var name="id" value="tmean"/>
             </component>
-            <component class="jams.components.io.TSDataStoreReader" enabled="true" name="TminDataReader" version="1.3">
+            <component class="jams.components.io.TSDataStoreReader" enabled="true" name="TminDataReader" version="1.4">
                 <var attribute="dataArrayTmin" context="J2K" name="dataArray"/>
                 <var attribute="elevationTmin" context="J2K" name="elevation"/>
                 <var attribute="yCoordTmin" context="J2K" name="yCoord"/>
@@ -356,7 +356,7 @@
                 <var attribute="timeInterval" context="J2K" name="timeInterval"/>
                 <var name="id" value="tmin"/>
             </component>
-            <component class="jams.components.io.TSDataStoreReader" enabled="true" name="TmaxDataReader" version="1.3">
+            <component class="jams.components.io.TSDataStoreReader" enabled="true" name="TmaxDataReader" version="1.4">
                 <var attribute="dataArrayTmax" context="J2K" name="dataArray"/>
                 <var attribute="elevationTmax" context="J2K" name="elevation"/>
                 <var attribute="yCoordTmax" context="J2K" name="yCoord"/>
@@ -366,7 +366,7 @@
                 <var attribute="timeInterval" context="J2K" name="timeInterval"/>
                 <var name="id" value="tmax"/>
             </component>
-            <component class="jams.components.io.TSDataStoreReader" enabled="true" name="AhumDataReader" version="1.3">
+            <component class="jams.components.io.TSDataStoreReader" enabled="true" name="AhumDataReader" version="1.4">
                 <var attribute="dataArrayAhum" context="J2K" name="dataArray"/>
                 <var attribute="elevationAhum" context="J2K" name="elevation"/>
                 <var attribute="yCoordAhum" context="J2K" name="yCoord"/>
@@ -376,7 +376,7 @@
                 <var attribute="timeInterval" context="J2K" name="timeInterval"/>
                 <var name="id" value="ahum"/>
             </component>
-            <component class="jams.components.io.TSDataStoreReader" enabled="true" name="PrecipDataReader" version="1.3">
+            <component class="jams.components.io.TSDataStoreReader" enabled="true" name="PrecipDataReader" version="1.4">
                 <var attribute="dataArrayPrecip" context="J2K" name="dataArray"/>
                 <var attribute="elevationPrecip" context="J2K" name="elevation"/>
                 <var attribute="yCoordPrecip" context="J2K" name="yCoord"/>
@@ -386,7 +386,7 @@
                 <var attribute="timeInterval" context="J2K" name="timeInterval"/>
                 <var name="id" value="rain"/>
             </component>
-            <component class="jams.components.io.TSDataStoreReader" enabled="true" name="SunhDataReader" version="1.3">
+            <component class="jams.components.io.TSDataStoreReader" enabled="true" name="SunhDataReader" version="1.4">
                 <var attribute="dataArraySunh" context="J2K" name="dataArray"/>
                 <var attribute="elevationSunh" context="J2K" name="elevation"/>
                 <var attribute="yCoordSunh" context="J2K" name="yCoord"/>
@@ -414,7 +414,7 @@
                 <var attribute="xCoordTmean" context="J2K" name="tempXCoord"/>
                 <var attribute="yCoordPrecip" context="J2K" name="rainYCoord"/>
             </component>
-            <component class="jams.components.io.TSDataStoreReader" enabled="true" name="WindDataReader" version="1.3">
+            <component class="jams.components.io.TSDataStoreReader" enabled="true" name="WindDataReader" version="1.4">
                 <var attribute="dataArrayWind" context="J2K" name="dataArray"/>
                 <var attribute="elevationWind" context="J2K" name="elevation"/>
                 <var attribute="yCoordWind" context="J2K" name="yCoord"/>
@@ -424,7 +424,7 @@
                 <var attribute="timeInterval" context="J2K" name="timeInterval"/>
                 <var name="id" value="wind"/>
             </component>
-            <component class="jams.components.io.TSDataStoreReader" enabled="true" name="ObsRunoffDataReader" version="1.3">
+            <component class="jams.components.io.TSDataStoreReader" enabled="true" name="ObsRunoffDataReader" version="1.4">
                 <var attribute="dataArrayObsRunoff" context="TimeLoop" name="dataArray"/>
                 <var attribute="elevationObsRunoff" context="J2K" name="elevation"/>
                 <var attribute="yCoordObsRunoff" context="J2K" name="yCoord"/>
