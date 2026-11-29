@@ -204,7 +204,7 @@ public class DocumentationGenerator {
     }
 
     private String processModelStructure(Node node, Set<String> components) throws DocumentationException {
-        if (((Element) node).getAttribute("enabled").equals("false")) {
+        if (!(node instanceof Element) || ((Element) node).getAttribute("enabled").equals("false")) {
             return "";
         }
         if (node.getNodeName().equals("model") || node.getNodeName().equals("contextcomponent") || node.getNodeName().equals("component")) {
@@ -248,7 +248,7 @@ public class DocumentationGenerator {
 
             return template;
         }
-        return null;
+        return "";
     }
 
     private TreeSet<String> createModelStructureXML(File documentationOutputDir, Node modelNode) throws DocumentationException {

@@ -15,16 +15,22 @@ import jamsui.juice.JUICE;
 import jamsui.juice.documentation.DocumentationException.DocumentationExceptionCause;
 import java.awt.Frame;
 import java.io.BufferedReader;
-import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
-import java.io.PrintStream;
 import java.lang.reflect.Method;
 import java.net.URL;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import javax.xml.parsers.DocumentBuilderFactory;
+import javax.xml.transform.Transformer;
+import javax.xml.transform.TransformerFactory;
+import javax.xml.transform.dom.DOMSource;
+import javax.xml.transform.stream.StreamResult;
+import javax.xml.transform.stream.StreamSource;
 import org.w3c.dom.Document;
 import org.apache.commons.io.IOUtils;
 import org.apache.fop.apps.FOPException;
@@ -42,51 +48,37 @@ public class DocumentationWizard {
 
     final String DOCUMENTATION_DIRECTORY = "/documentation/";
 
-    private void runXSLTProcessor(String docBookHome, String documentationHome, String outputXML) throws DocumentationException {
-        log.fine("running xsltproc");
+    private static File docBookXSL(String docBookHome) {
+        return new File(docBookHome, "docbook/fo/docbook.xsl");
+    }
 
-        if (!(new File(docBookHome + "/docbook/fo/docbook.xsl")).exists()) {
+    // Transforms the generated DocBook XML (with XIncludes resolved) into
+    // XSL-FO using the DocBook stylesheets and the Java XSLT processor
+    private void runXSLTProcessor(String docBookHome, String documentationHome, String outputXML) throws DocumentationException {
+        log.fine("running XSLT processor");
+
+        File xsl = docBookXSL(docBookHome);
+        if (!xsl.exists()) {
             throw new DocumentationException(DocumentationExceptionCause.docBookXSLNotExisting);
         }
 
-        ProcessBuilder pb = new ProcessBuilder(docBookHome + "/xsltproc.exe", "--xinclude", "--output", documentationHome + "/tmp.fo",
-                docBookHome + "/docbook/fo/docbook.xsl", outputXML);
-
-        pb.redirectErrorStream(true);
-        for (String s : pb.command()) {
-            log.finest("argument of xsltproc:" + s + "\n");
-        }
-
-        Process process = null;
         try {
-            process = pb.start();
+            DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
+            dbf.setNamespaceAware(true);
+            dbf.setXIncludeAware(true);
+            File xmlFile = new File(outputXML);
+            Document doc = dbf.newDocumentBuilder().parse(xmlFile);
 
-            try {
-                process.exitValue();
-            } catch (Exception e) {
-                log.fine("waiting on xsltproc");
-                try {
-                    Thread.sleep(300);
-                } catch (Exception e2) {
-                    e2.printStackTrace();
-                    throw new DocumentationException(DocumentationExceptionCause.unknownError, e2.toString());
-                }
+            TransformerFactory tf = TransformerFactory.newInstance();
+            Transformer transformer = tf.newTransformer(new StreamSource(xsl));
+            // write via a stream: Xalan 2.6 cannot open a StreamResult given as File
+            try (OutputStream out = new java.io.BufferedOutputStream(
+                    new java.io.FileOutputStream(new File(documentationHome, "tmp.fo")))) {
+                transformer.transform(new DOMSource(doc, xmlFile.toURI().toString()), new StreamResult(out));
             }
-        } catch (IOException ioe) {
-            ioe.printStackTrace();
-        }
-
-        InputStreamReader isr = new InputStreamReader(process.getInputStream());
-        BufferedReader br = new BufferedReader(isr);
-        String line;
-
-        log.fine("xslt-proc messages:");
-        try {
-            while ((line = br.readLine()) != null) {
-                log.fine(line);
-            }
-        } catch (IOException ioe) {
-            ioe.printStackTrace();
+        } catch (Exception e) {
+            log.log(Level.SEVERE, "XSLT processing failed", e);
+            throw new DocumentationException(DocumentationExceptionCause.unknownError, e.toString());
         }
     }
 
@@ -167,27 +159,70 @@ public class DocumentationWizard {
         }
     }
 
+    // directory with the DOM event interfaces JEuclid needs but java.xml
+    // lacks (created by the jams-starter build), or null if not found
+    private static File domPatchDir() {
+        try {
+            File jar = new File(DocumentationWizard.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+            File dir = new File(jar.getParentFile(), "patch/java.xml");
+            if (dir.isDirectory()) {
+                return dir;
+            }
+        } catch (Exception e) {
+            log.log(Level.FINE, "could not locate jams-ui jar", e);
+        }
+        File dir = new File("lib/patch/java.xml");
+        return dir.isDirectory() ? dir.getAbsoluteFile() : null;
+    }
+
+    // Runs Apache FOP in a separate JVM: rendering MathML with JEuclid needs
+    // DOM event interfaces that can only be added to java.xml at JVM start
     private String runApacheFOP(String inputFile, String outputFile, String optionalLibaries) throws DocumentationException {
         log.fine("running Apache FOP");
-        System.setProperty("fop.optional.lib", optionalLibaries);
-        log.finest(System.getProperty("java.class.path"));
 
-        String args[] = new String[]{System.getProperty("java.class.path"), "-fo", inputFile, "-pdf", outputFile};
-
-        String errorLog = null;
-        ByteArrayOutputStream baos = new ByteArrayOutputStream();
-        PrintStream ps = System.err;
-        //System.setErr(new PrintStream(baos));
-        if (org.apache.fop.cli.Main.checkDependencies()) {
-            log.fine("startFOP");
-            startFOP(args);
+        List<String> cmd = new ArrayList<>();
+        cmd.add(new File(System.getProperty("java.home"), "bin/java").getAbsolutePath());
+        File patchDir = domPatchDir();
+        if (patchDir != null) {
+            cmd.add("--patch-module");
+            cmd.add("java.xml=" + patchDir.getAbsolutePath());
         } else {
-            throw new DocumentationException(DocumentationExceptionCause.FOPDependenciesIncomplete);
-            //startFOPWithDynamicClasspath(args);
+            log.warning("DOM patch directory lib/patch/java.xml not found, MathML may fail");
         }
-        System.out.println(baos.toString());
-        //System.setErr(ps);
-        return errorLog;
+        cmd.add("-Djava.awt.headless=true");
+        if (optionalLibaries != null) {
+            cmd.add("-Dfop.optional.lib=" + optionalLibaries);
+        }
+        cmd.add("-cp");
+        cmd.add(System.getProperty("java.class.path"));
+        cmd.add("org.apache.fop.cli.Main");
+        cmd.add("-fo");
+        cmd.add(inputFile);
+        cmd.add("-pdf");
+        cmd.add(outputFile);
+        log.finest("FOP command: " + cmd);
+
+        ProcessBuilder pb = new ProcessBuilder(cmd);
+        pb.redirectErrorStream(true);
+        StringBuilder output = new StringBuilder();
+        int exitCode;
+        try {
+            Process process = pb.start();
+            try (BufferedReader br = new BufferedReader(new InputStreamReader(process.getInputStream()))) {
+                String line;
+                while ((line = br.readLine()) != null) {
+                    log.fine(line);
+                    output.append(line).append('\n');
+                }
+            }
+            exitCode = process.waitFor();
+        } catch (IOException | InterruptedException e) {
+            throw new DocumentationException(DocumentationExceptionCause.ApacheFOPFailed, e.toString());
+        }
+        if (exitCode != 0) {
+            throw new DocumentationException(DocumentationExceptionCause.ApacheFOPFailed, output.toString());
+        }
+        return null;
         /*System.setProperty("fop.optional.lib", optionalLibaries);
         try {
             forbidSystemExitCall();
@@ -214,8 +249,8 @@ public class DocumentationWizard {
             @Override
             public void run() {
                 try {
-                    Runtime.getRuntime().exec("rundll32 url.dll,FileProtocolHandler " + f.getAbsolutePath());
-                } catch (IOException ex) {
+                    java.awt.Desktop.getDesktop().open(f);
+                } catch (Exception ex) {
                     innerException = new DocumentationException(DocumentationExceptionCause.ViewPDFError, ex.toString());
                     return;
                 }
@@ -260,8 +295,8 @@ public class DocumentationWizard {
             throw new DocumentationException(DocumentationExceptionCause.docBookPathNull);
         }
 
-        if (!(new File(docBookHome + "/xsltproc.exe")).exists() && !(new File(docBookHome + "/xsltproc")).exists()) {
-            throw new DocumentationException(DocumentationExceptionCause.xsltProcNotExisting);
+        if (!docBookXSL(docBookHome).exists()) {
+            throw new DocumentationException(DocumentationExceptionCause.docBookXSLNotExisting);
         }
 
         if (documentationHome == null || !documentationHome.exists()) {

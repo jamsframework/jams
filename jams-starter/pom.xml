@@ -223,6 +223,16 @@
                                       tofile="${jams.bin.dir}/juice-starter.jar"/>
                                 <chmod dir="${jams.bin.dir}" perm="755"
                                        includes="*.sh,*.command"/>
+                                <!-- DOM event interfaces from batik-ext that are
+                                     missing in the JDK's java.xml module. JEuclid
+                                     (MathML in the model documentation) needs them;
+                                     DocumentationWizard runs Apache FOP in a JVM
+                                     with patch-module java.xml=lib/patch/java.xml -->
+                                <delete dir="${jams.bin.dir}/lib/patch"/>
+                                <unzip dest="${jams.bin.dir}/lib/patch/java.xml">
+                                    <fileset dir="${jams.bin.dir}/lib" includes="batik-ext-*.jar"/>
+                                    <patternset includes="org/w3c/dom/events/CustomEvent.class,org/w3c/dom/events/KeyboardEvent.class,org/w3c/dom/events/MutationNameEvent.class,org/w3c/dom/events/TextEvent.class"/>
+                                </unzip>
                                 <!-- macOS legt auf exFAT-Volumes beim Schreiben
                                      AppleDouble-Sidecars (._*) an; die haben im
                                      ausgelieferten Bundle nichts zu suchen -->
