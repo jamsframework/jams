@@ -41,6 +41,9 @@ public class DocumentationRenderer {
         Document doc = dbf.newDocumentBuilder().parse(xml);
 
         Transformer transformer = TransformerFactory.newInstance().newTransformer(new StreamSource(xsl));
+        // no draft watermark: it is fetched from docbook.sourceforge.net for
+        // every page sequence
+        transformer.setParameter("draft.mode", "no");
         // write via a stream: Xalan 2.6 cannot open a StreamResult given as File
         try (OutputStream out = new BufferedOutputStream(new FileOutputStream(fo))) {
             transformer.transform(new DOMSource(doc, xml.toURI().toString()), new StreamResult(out));
