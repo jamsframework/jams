@@ -156,6 +156,10 @@ public class DocumentationWizard {
             log.warning("DOM patch directory lib/patch/java.xml not found, MathML may fail");
         }
         cmd.add("-Djava.awt.headless=true");
+        // the DocBook localization files (common/l10n.xml) exceed the JAXP
+        // entity limits of 100000 set in jaxp.properties since JDK 24
+        cmd.add("-Djdk.xml.totalEntitySizeLimit=0");
+        cmd.add("-Djdk.xml.entityReplacementLimit=0");
         if (optionalLibaries != null) {
             cmd.add("-Dfop.optional.lib=" + optionalLibaries);
         }
