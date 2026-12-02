@@ -608,6 +608,7 @@ public class StandardRuntime extends Observable implements JAMSRuntime, Serializ
         if (guiComponents.size() > 1) {
             JTabbedPane tabbedPane = new JTabbedPane();
             tabbedPane.setTabPlacement(JTabbedPane.LEFT);
+            jams.tools.HorizontalTabs.apply(tabbedPane);
 
             while (i.hasNext()) {
                 GUIComponent comp = i.next();

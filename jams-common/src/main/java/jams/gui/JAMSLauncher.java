@@ -250,6 +250,7 @@ public class JAMSLauncher extends JFrame {
         updateButton.setEnabled(false);
 
         tabbedPane.setTabPlacement(JTabbedPane.LEFT);
+        jams.tools.HorizontalTabs.apply(tabbedPane);
         getContentPane().add(tabbedPane, BorderLayout.CENTER);
 
         toolBar = new JToolBar();

@@ -81,6 +81,7 @@ public class ModelGUIPanel extends JPanel {
 
         this.view = view;
         this.tabbedPane.setTabPlacement(JTabbedPane.LEFT);
+        jams.tools.HorizontalTabs.apply(this.tabbedPane);
 
         //setBorder(BorderFactory.createTitledBorder("Model Parameters"));
         setLayout(new BorderLayout());

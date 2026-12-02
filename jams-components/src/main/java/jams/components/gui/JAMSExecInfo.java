@@ -145,6 +145,17 @@ public class JAMSExecInfo extends JAMSGUIComponent implements Serializable {
         jamsProgressBar.setStringPainted(true);
         jamsProgressBar.setIndeterminate(false);
         jamsProgressBar.setFont(Font.decode("Monospaced"));
+        int style = milliSeconds.getValue();
+        if (isAqua() && style != 101 && style != 7 && style != 42) {
+            // macOS only: Aqua draws only a thin bar, use a Windows-like bar instead;
+            // other platforms keep their look and feel default
+            jamsProgressBar.setUI(new WindowsStyleProgressUI());
+            jamsProgressBar.setForeground(barColor());
+            jamsProgressBar.setBackground(WIN_TRACK);
+            jamsProgressBar.setBorder(BorderFactory.createLineBorder(WIN_BORDER));
+            jamsProgressBar.setOpaque(true);
+            jamsProgressBar.setFont(WIN_FONT);
+        }
         if (milliSeconds.getValue() == 101) {
             milliSeconds.setValue(20);
             jamsProgressBar.setUI(new CatProgressUI());
@@ -267,6 +278,37 @@ public class JAMSExecInfo extends JAMSGUIComponent implements Serializable {
             createObserver();
             this.getModel().getRuntime().addInfoLogObserver(infoLogObserver);
             this.getModel().getRuntime().addErrorLogObserver(errorLogObserver);
+        }
+    }
+
+    // track and border colors as on Windows, Windows UI font (macOS falls back to the default font)
+    private static final Color WIN_TRACK = new Color(230, 230, 230);
+    private static final Color WIN_BORDER = new Color(188, 188, 188);
+    private static final Font WIN_FONT = new Font("Segoe UI", Font.PLAIN, 12);
+
+    private static boolean isAqua() {
+        return System.getProperty("os.name", "").startsWith("Mac")
+                && "Aqua".equals(UIManager.getLookAndFeel().getID());
+    }
+
+    // bar color: the blue of the JUICE model area (Desktop.background)
+    private static Color barColor() {
+        Color c = UIManager.getColor("Desktop.background");
+        return c != null ? new Color(c.getRGB()) : new Color(65, 105, 170);
+    }
+
+    private static class WindowsStyleProgressUI extends BasicProgressBarUI {
+
+        // text over the filled part of the bar
+        @Override
+        protected Color getSelectionForeground() {
+            return Color.WHITE;
+        }
+
+        // text over the empty part of the bar
+        @Override
+        protected Color getSelectionBackground() {
+            return Color.BLACK;
         }
     }
 
