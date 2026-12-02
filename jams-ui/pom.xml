@@ -71,6 +71,18 @@
             <artifactId>fop</artifactId>
             <version>0.95</version>
         </dependency>
+        <!-- replaces Xalan 2.6.0 pulled in by FOP via batik-bridge, which
+             prints "Could not get charToByteConverterClass!" on Java 9+ -->
+        <dependency>
+            <groupId>xalan</groupId>
+            <artifactId>xalan</artifactId>
+            <version>2.7.3</version>
+        </dependency>
+        <dependency>
+            <groupId>xalan</groupId>
+            <artifactId>serializer</artifactId>
+            <version>2.7.3</version>
+        </dependency>
         <dependency>
             <groupId>net.sourceforge.jeuclid</groupId>
             <artifactId>jeuclid-core</artifactId>
