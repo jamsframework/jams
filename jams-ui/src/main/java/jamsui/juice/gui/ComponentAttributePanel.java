@@ -35,7 +35,9 @@ import javax.swing.JList;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextField;
+import javax.swing.BorderFactory;
 import javax.swing.JToggleButton;
+import javax.swing.UIManager;
 import javax.swing.event.ListSelectionListener;
 import jams.gui.tools.GUIHelper;
 import jams.gui.input.InputComponent;
@@ -58,6 +60,13 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.StringTokenizer;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import javax.swing.DefaultListCellRenderer;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 import java.util.logging.Logger;
 import javax.swing.*;
 import javax.swing.event.ListSelectionEvent;
@@ -88,6 +97,9 @@ public class ComponentAttributePanel extends JPanel {
     private ListSelectionListener attributeListListener;
     private ComponentDescriptor component;
     private boolean adjusting = false;
+    private JTextField filterText;
+    private int fieldHeight;
+    private List<String> allAttributeNames = new ArrayList<String>();
 
     public ComponentAttributePanel() {
 
@@ -98,7 +110,7 @@ public class ComponentAttributePanel extends JPanel {
 
         listPanel = new JPanel();
         listPanel.setLayout(new BorderLayout());
-        listPanel.setPreferredSize(new Dimension(200, 300));
+        listPanel.setPreferredSize(new Dimension(220, 0));
 
         infoPanel = new JPanel();
         infoLayout = new GridBagLayout();
@@ -113,53 +125,84 @@ public class ComponentAttributePanel extends JPanel {
         this.add(listPanel, BorderLayout.EAST);
 
 //        GUIHelper.addGBComponent(infoPanel, infoLayout, new JLabel(JAMS.i18n("Component:")), 0, 0, 1, 1, 0, 0, GridBagConstraints.NONE, GridBagConstraints.NORTHWEST);
-        GUIHelper.addGBComponent(infoPanel, infoLayout, new JLabel(JAMS.i18n("Local_name:")), 0, 10, 1, 1, 0, 0, GridBagConstraints.NONE, GridBagConstraints.NORTHWEST);
-        GUIHelper.addGBComponent(infoPanel, infoLayout, new JLabel(JAMS.i18n("Link:")), 0, 15, 1, 1, 0, 0, GridBagConstraints.NONE, GridBagConstraints.NORTHWEST);
-        GUIHelper.addGBComponent(infoPanel, infoLayout, new JLabel(JAMS.i18n("Value:")), 0, 20, 1, 1, 0, 0, GridBagConstraints.NONE, GridBagConstraints.NORTHWEST);
+        GUIHelper.addGBComponent(infoPanel, infoLayout, new JLabel(JAMS.i18n("Local_name:")), 0, 10, 1, 1, 0, 0, GridBagConstraints.NONE, GridBagConstraints.WEST);
+        GUIHelper.addGBComponent(infoPanel, infoLayout, new JLabel(JAMS.i18n("Link:")), 0, 15, 1, 1, 0, 0, GridBagConstraints.NONE, GridBagConstraints.WEST);
+        GUIHelper.addGBComponent(infoPanel, infoLayout, new JLabel(JAMS.i18n("Value:")), 0, 20, 1, 1, 0, 0, GridBagConstraints.NONE, GridBagConstraints.WEST);
         GUIHelper.addGBComponent(infoPanel, infoLayout, new JLabel(JAMS.i18n("Info:")), 0, 12, 1, 1, 0, 0, GridBagConstraints.NONE, GridBagConstraints.NORTHWEST);
 
         localNameText = new JTextField();
         localNameText.setEditable(false);
-        GUIHelper.addGBComponent(infoPanel, infoLayout, localNameText, 1, 10, 1, 1, 0, 0);
+        localNameText.setBorder(BorderFactory.createEtchedBorder());
+        GUIHelper.addGBComponent(infoPanel, infoLayout, localNameText, 1, 10, 1, 1, 1, 0, GridBagConstraints.HORIZONTAL, GridBagConstraints.CENTER);
 
         linkText = new JTextField();
         linkText.setEditable(false);
-        linkText.setPreferredSize(new Dimension(320, 0));
-        GUIHelper.addGBComponent(infoPanel, infoLayout, linkText, 1, 15, 1, 1, 1, 0);
+        // same border as the value input, Aqua draws its own border of a
+        // read only field lower than the field
+        linkText.setBorder(BorderFactory.createEtchedBorder());
+        linkText.setPreferredSize(new Dimension(320, linkText.getPreferredSize().height));
+        GUIHelper.addGBComponent(infoPanel, infoLayout, linkText, 1, 15, 1, 1, 1, 0, GridBagConstraints.HORIZONTAL, GridBagConstraints.CENTER);
 
         linkButton = new JToggleButton("LINK");
         linkButton.setMargin(new Insets(1, 1, 1, 1));
         linkButton.setFocusable(false);
-        linkButton.setPreferredSize(new Dimension(40, 20));
+        styleToggleButton(linkButton);
 
-        GUIHelper.addGBComponent(infoPanel, infoLayout, linkButton, 2, 15, 1, 1, 0, 0, GridBagConstraints.NONE, GridBagConstraints.NORTH);
+        GUIHelper.addGBComponent(infoPanel, infoLayout, linkButton, 2, 15, 1, 1, 0, 0, GridBagConstraints.NONE, GridBagConstraints.CENTER);
 
         valuePanel = new JPanel();
 //        valuePanel.setBackground(Color.yellow);
         valuePanel.setLayout(new BorderLayout());
-        valuePanel.setPreferredSize(new Dimension(320, 140));
 
-        GUIHelper.addGBComponent(infoPanel, infoLayout, valuePanel, 1, 20, 1, 1, 1, 0, GridBagConstraints.BOTH, GridBagConstraints.NORTHWEST);
+        GUIHelper.addGBComponent(infoPanel, infoLayout, valuePanel, 1, 20, 1, 1, 1, 0, GridBagConstraints.HORIZONTAL, GridBagConstraints.CENTER);
 
         setButton = new JToggleButton("SET");
         setButton.setMargin(new Insets(1, 1, 1, 1));
         setButton.setFocusable(false);
-        setButton.setPreferredSize(new Dimension(40, 20));
+        styleToggleButton(setButton);
+        // same size for both buttons
+        Dimension buttonSize = new Dimension(
+                Math.max(linkButton.getPreferredSize().width, setButton.getPreferredSize().width),
+                Math.max(linkButton.getPreferredSize().height, setButton.getPreferredSize().height));
+        if (isAqua()) {
+            // flatter than the Aqua default, fields follow the buttons
+            buttonSize.height = Math.min(buttonSize.height, AQUA_BUTTON_HEIGHT);
+        }
+        linkButton.setPreferredSize(buttonSize);
+        setButton.setPreferredSize(buttonSize);
+        linkButton.setMinimumSize(buttonSize);
+        setButton.setMinimumSize(buttonSize);
+        // under Aqua the text fields as high as the buttons next to them,
+        // their preferred size includes 2 pixels more for the focus ring
+        fieldHeight = isAqua() ? buttonSize.height - 2 : linkText.getPreferredSize().height;
+        linkText.setPreferredSize(new Dimension(320, fieldHeight));
+        linkText.setMinimumSize(new Dimension(100, fieldHeight));
+        localNameText.setPreferredSize(new Dimension(320, fieldHeight));
+        localNameText.setMinimumSize(new Dimension(100, fieldHeight));
 
-        GUIHelper.addGBComponent(infoPanel, infoLayout, setButton, 2, 20, 1, 1, 0, 0, GridBagConstraints.NONE, GridBagConstraints.NORTH);
+        GUIHelper.addGBComponent(infoPanel, infoLayout, setButton, 2, 20, 1, 1, 0, 0, GridBagConstraints.NONE, GridBagConstraints.CENTER);
 
         descriptionText = new JTextPane();
         descriptionText.setContentType("text/plain");
         descriptionText.setEditable(false);
         descriptionText.setBackground(localNameText.getBackground());
         JScrollPane scroll = new JScrollPane(descriptionText);
-        scroll.setPreferredSize(new Dimension(320, 40));
+        scroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        scroll.setPreferredSize(new Dimension(320, 72));
+        scroll.setMinimumSize(new Dimension(100, 40));
         GUIHelper.addGBComponent(infoPanel, infoLayout, scroll, 1, 12, 1, 1, 1, 0, GridBagConstraints.BOTH, GridBagConstraints.NORTHWEST);
+        // keeps the rows at the top, the list on the right gets the height
+        GUIHelper.addGBComponent(infoPanel, infoLayout, new JPanel(), 0, 30, 3, 1, 0, 1, GridBagConstraints.BOTH, GridBagConstraints.NORTHWEST);
 
         contextCombo = new JComboBox();
-        listPanel.add(contextCombo, BorderLayout.NORTH);
 
-        customAttributeButton = new JButton(JAMS.i18n("Custom_Attribute"));
+        customAttributeButton = new JButton("+");
+        customAttributeButton.setToolTipText(JAMS.i18n("Custom_Attribute"));
+        customAttributeButton.setMargin(new Insets(0, 0, 0, 0));
+        customAttributeButton.setFocusable(false);
+        // small square button, Aqua otherwise uses a wide push button
+        customAttributeButton.putClientProperty("JButton.buttonType", "square");
+        customAttributeButton.setPreferredSize(new Dimension(32, contextCombo.getPreferredSize().height));
         customAttributeButton.addActionListener(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
@@ -174,6 +217,7 @@ public class ComponentAttributePanel extends JPanel {
                     } else {
                         context.addDynamicAttribute(name, DefaultDataFactory.getDataFactory().getBelongingInterface(type));
                     }
+                    filterText.setText("");
                     updateRepository();
                     updateAttributeLinkGUI();
                     if (attributeList.getModel().getSize() > 0) {
@@ -186,9 +230,47 @@ public class ComponentAttributePanel extends JPanel {
             }
         });
 
-        listPanel.add(customAttributeButton, BorderLayout.SOUTH);
+        filterText = new JTextField();
+        filterText.getDocument().addDocumentListener(new DocumentListener() {
+            @Override
+            public void insertUpdate(DocumentEvent e) {
+                applyFilter();
+            }
+
+            @Override
+            public void removeUpdate(DocumentEvent e) {
+                applyFilter();
+            }
+
+            @Override
+            public void changedUpdate(DocumentEvent e) {
+                applyFilter();
+            }
+        });
+
+        // context selection with the button for a new attribute next to it,
+        // filter field below
+        JPanel listHeader = new JPanel();
+        GridBagLayout headerLayout = new GridBagLayout();
+        listHeader.setLayout(headerLayout);
+        GUIHelper.addGBComponent(listHeader, headerLayout, contextCombo, 0, 0, 2, 1, 1, 0, GridBagConstraints.HORIZONTAL, GridBagConstraints.WEST);
+        GUIHelper.addGBComponent(listHeader, headerLayout, customAttributeButton, 2, 0, 1, 1, 0, 0, GridBagConstraints.NONE, GridBagConstraints.EAST);
+        GUIHelper.addGBComponent(listHeader, headerLayout, new JLabel(JAMS.i18n("FILTER:")), 0, 1, 1, 1, 0, 0, GridBagConstraints.NONE, GridBagConstraints.WEST);
+        GUIHelper.addGBComponent(listHeader, headerLayout, filterText, 1, 1, 2, 1, 1, 0, GridBagConstraints.HORIZONTAL, GridBagConstraints.WEST);
+        listPanel.add(listHeader, BorderLayout.NORTH);
 
         attributeList = new JList();
+        // attributes the field is linked to are shown in bold
+        attributeList.setCellRenderer(new DefaultListCellRenderer() {
+            @Override
+            public Component getListCellRendererComponent(JList list, Object value, int index, boolean isSelected, boolean cellHasFocus) {
+                Component c = super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
+                if (getLinkedNames().contains(String.valueOf(value))) {
+                    c.setFont(c.getFont().deriveFont(Font.BOLD));
+                }
+                return c;
+            }
+        });
         JScrollPane listScroll = new JScrollPane(attributeList);
 
         listPanel.add(listScroll, BorderLayout.CENTER);
@@ -198,6 +280,29 @@ public class ComponentAttributePanel extends JPanel {
 
         cleanup();
 
+    }
+
+    private static final int AQUA_BUTTON_HEIGHT = 26;
+
+    private static boolean isAqua() {
+        return "Aqua".equals(UIManager.getLookAndFeel().getID());
+    }
+
+    // Aqua draws the small fixed size button clipped and pale, its bevel
+    // style shows the selected state in blue, with white text
+    private static void styleToggleButton(final JToggleButton button) {
+        if (isAqua()) {
+            button.putClientProperty("JButton.buttonType", "bevel");
+            final Color defaultForeground = button.getForeground();
+            button.addItemListener(new ItemListener() {
+                @Override
+                public void itemStateChanged(ItemEvent e) {
+                    button.setForeground(button.isSelected() ? Color.WHITE : defaultForeground);
+                }
+            });
+        } else {
+            button.setPreferredSize(new Dimension(40, 20));
+        }
     }
 
     @SuppressWarnings("deprecation")
@@ -241,6 +346,7 @@ public class ComponentAttributePanel extends JPanel {
 //            tableModel.setValueAt("", selectedRow, 3);
         }
 
+        attributeList.repaint();
         this.component.setChanged();
         this.component.notifyObservers(field);
 
@@ -349,6 +455,7 @@ public class ComponentAttributePanel extends JPanel {
 
         this.field = var;
         this.type = var.getType();
+        filterText.setText("");
 
         this.component = component;
 
@@ -379,6 +486,12 @@ public class ComponentAttributePanel extends JPanel {
 
         //create value input component
         valueInput = InputComponentFactory.createInputComponent(var.getType(), true);
+        // single line inputs as high as the link field
+        Dimension inputSize = valueInput.getComponent().getPreferredSize();
+        if (inputSize.height < fieldHeight) {
+            valueInput.getComponent().setPreferredSize(new Dimension(inputSize.width, fieldHeight));
+            valueInput.getComponent().setMinimumSize(new Dimension(Math.min(inputSize.width, 100), fieldHeight));
+        }
         valuePanel.add(valueInput.getComponent(), BorderLayout.NORTH);
         valuePanel.updateUI();
 
@@ -423,7 +536,7 @@ public class ComponentAttributePanel extends JPanel {
             //attributes.addAll(repo.getUniqueAttributesByType(type.getComponentType()));
         }
 
-        DefaultListModel lModel = new DefaultListModel();
+        allAttributeNames = new ArrayList<String>();
         if (attributes != null) {
 
             //sort the list
@@ -442,10 +555,10 @@ public class ComponentAttributePanel extends JPanel {
                 if (false && attributeName.contains(";")) {
                     StringTokenizer tok = new StringTokenizer(attributeName, ";");
                     while (tok.hasMoreTokens()) {
-                        lModel.addElement(tok.nextToken());
+                        allAttributeNames.add(tok.nextToken());
                     }
                 } else {
-                    lModel.addElement(attributeName);
+                    allAttributeNames.add(attributeName);
                 }
 
             }
@@ -459,7 +572,57 @@ public class ComponentAttributePanel extends JPanel {
             attributeList.setEnabled(true);
         }
 
+        DefaultListModel lModel = new DefaultListModel();
+        for (String name : allAttributeNames) {
+            lModel.addElement(name);
+        }
         attributeList.setModel(lModel);
+        if (!filterText.getText().isEmpty()) {
+            applyFilter();
+        }
+    }
+
+    /**
+     * Names of the attributes of the selected context the field is linked to.
+     */
+    private Set<String> getLinkedNames() {
+        Set<String> names = new HashSet<String>();
+        if (field == null || field.getContextAttributes().isEmpty()
+                || contextCombo.getSelectedItem() == null
+                || !contextCombo.getSelectedItem().equals(field.getContext())) {
+            return names;
+        }
+        names.addAll(Arrays.asList(field.getAttribute().split(";")));
+        return names;
+    }
+
+    /**
+     * Shows the attributes that contain the filter text. Linked attributes are
+     * always shown, so that the link is not changed by filtering.
+     */
+    @SuppressWarnings("unchecked")
+    private void applyFilter() {
+        String filter = filterText.getText().trim().toLowerCase();
+        Set<String> linked = getLinkedNames();
+        DefaultListModel lModel = new DefaultListModel();
+        List<Integer> selection = new ArrayList<Integer>();
+        for (String name : allAttributeNames) {
+            if (name.toLowerCase().contains(filter) || linked.contains(name)) {
+                if (linked.contains(name)) {
+                    selection.add(lModel.getSize());
+                }
+                lModel.addElement(name);
+            }
+        }
+        boolean oldAdjusting = adjusting;
+        adjusting = true;
+        attributeList.setModel(lModel);
+        int indices[] = new int[selection.size()];
+        for (int i = 0; i < indices.length; i++) {
+            indices[i] = selection.get(i);
+        }
+        attributeList.setSelectedIndices(indices);
+        adjusting = oldAdjusting;
     }
 
     @SuppressWarnings("unchecked")
@@ -468,6 +631,8 @@ public class ComponentAttributePanel extends JPanel {
         adjusting = true;
 
         contextCombo.setModel(new DefaultComboBoxModel());
+        allAttributeNames = new ArrayList<String>();
+        filterText.setText("");
         attributeList.setModel(new DefaultListModel());
         localNameText.setText(null);
         descriptionText.setText(null);

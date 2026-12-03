@@ -45,7 +45,7 @@ public class ComponentInfoDlg extends JDialog {
 
     private static final String DEFAULT_STRING = JAMS.i18n("[none]");
     private static final int TEXTAREA_WIDTH = 295;
-    private static final int GRIDBAG_MAX_Y = 3;
+    private static final int GRIDBAG_MAX_Y = 4;
     private HashMap<String, JTextField> textFields = new HashMap<String, JTextField>();
     private HashMap<String, JTextPane> textAreas = new HashMap<String, JTextPane>();
     private SimpleAttributeSet descriptionText;
@@ -69,13 +69,15 @@ public class ComponentInfoDlg extends JDialog {
 
         GUIHelper.addGBComponent(contentPanel, mainLayout, new JLabel(JAMS.i18n("Type:")), 0, 0, 1, 1, 0, 0);
         GUIHelper.addGBComponent(contentPanel, mainLayout, new JLabel(JAMS.i18n("Author:")), 0, 1, 1, 1, 0, 0);
-        GUIHelper.addGBComponent(contentPanel, mainLayout, new JLabel(JAMS.i18n("Date:")), 0, 2, 1, 1, 0, 0);
-        GUIHelper.addGBComponent(contentPanel, mainLayout, new JLabel(JAMS.i18n("Description:")), 0, 3, 1, 1, 0, 0);
+        GUIHelper.addGBComponent(contentPanel, mainLayout, new JLabel(JAMS.i18n("Version").trim()), 0, 2, 1, 1, 0, 0);
+        GUIHelper.addGBComponent(contentPanel, mainLayout, new JLabel(JAMS.i18n("Date:")), 0, 3, 1, 1, 0, 0);
+        GUIHelper.addGBComponent(contentPanel, mainLayout, new JLabel(JAMS.i18n("Description:")), 0, 4, 1, 1, 0, 0);
 
         GUIHelper.addGBComponent(contentPanel, mainLayout, getTextField("type", ""), 1, 0, 1, 1, 1.0, 1.0);
         GUIHelper.addGBComponent(contentPanel, mainLayout, getTextField("author", ""), 1, 1, 1, 1, 1.0, 1.0);
-        GUIHelper.addGBComponent(contentPanel, mainLayout, getTextField("date", ""), 1, 2, 1, 1, 1.0, 1.0);
-        GUIHelper.addGBComponent(contentPanel, mainLayout, getTextPane("description", "", 140), 1, 3, 1, 1, 1.0, 1.0);
+        GUIHelper.addGBComponent(contentPanel, mainLayout, getTextField("version", ""), 1, 2, 1, 1, 1.0, 1.0);
+        GUIHelper.addGBComponent(contentPanel, mainLayout, getTextField("date", ""), 1, 3, 1, 1, 1.0, 1.0);
+        GUIHelper.addGBComponent(contentPanel, mainLayout, getTextPane("description", "", 140), 1, 4, 1, 1, 1.0, 1.0);
 
         reset(DEFAULT_STRING);
 
@@ -115,6 +117,7 @@ public class ComponentInfoDlg extends JDialog {
     private void update(String clazz, JAMSComponentDescription jcd) {
         textFields.get("type").setText(clazz);
         textFields.get("author").setText(jcd.author());
+        textFields.get("version").setText(jcd.version());
         textFields.get("date").setText(jcd.date());
         textAreas.get("description").setText(jcd.description());
     }

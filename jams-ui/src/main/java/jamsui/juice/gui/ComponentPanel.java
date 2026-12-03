@@ -45,6 +45,10 @@ import javax.swing.JScrollPane;
 import javax.swing.JTabbedPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
+import javax.swing.JViewport;
+import javax.swing.Scrollable;
+import javax.swing.SwingConstants;
+import java.awt.Rectangle;
 import javax.swing.ListSelectionModel;
 import javax.swing.event.ListSelectionEvent;
 import javax.swing.event.ListSelectionListener;
@@ -75,11 +79,13 @@ import javax.swing.table.TableCellRenderer;
  *
  * @author S. Kralisch
  */
-public class ComponentPanel extends JPanel {
+public class ComponentPanel extends JPanel implements Scrollable {
 
     private static final String DEFAULT_STRING = JAMS.i18n("[none]");
 //    ATTR_CONFIG_STRING = JAMS.i18n("Attribute_configuration:"), MODEL_CONFIG_STRING = JAMS.i18n("Model_configuration:"), ATTR_OVERVIEW_STRING = JAMS.i18n("Attribute_overview:");
-    private static final Dimension TABLE_DIMENSION = new Dimension(650, 300);
+    private static final Dimension TABLE_DIMENSION = new Dimension(650, 180);
+    // below this size the panel is scrolled instead of shrunk
+    private static final Dimension MIN_TABLE_DIMENSION = new Dimension(300, 100);
     private ComponentDescriptor componentDescriptor = null;
     private HashMap<String, JTextField> textFields = new HashMap<String, JTextField>();
     private JPanel componentPanel;
@@ -88,6 +94,7 @@ public class ComponentPanel extends JPanel {
     private DefaultTableModel varTableModel, attributeTableModel;
     private List<String> varNameList, attrNameList;
     private List<Color> varValueFont;
+    private static final boolean AQUA = "Aqua".equals(UIManager.getLookAndFeel().getID());
     private int selectedVarRow, selectedAttrRow;
     private JButton attributeEditButton, attributeAddButton, attributeDeleteButton;
     private ContextAttributeDlg attrEditDlg;
@@ -143,12 +150,30 @@ public class ComponentPanel extends JPanel {
         namePanel.add(getTextField("name", "", false));
         namePanel.add(nameEditButton);
 
+        //opens the dialog with description, author, version and date
+        JButton infoButton = new JButton(JAMS.i18n("Info"));
+        infoButton.setToolTipText(JAMS.i18n("Show_Metadata..."));
+        infoButton.setMargin(new java.awt.Insets(0, 0, 0, 0));
+        infoButton.setPreferredSize(new Dimension(40, 20));
+        infoButton.addActionListener(new ActionListener() {
+
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                if (componentDescriptor != null) {
+                    ComponentInfoDlg.displayMetadataDlg(JUICE.getJuiceFrame(), componentDescriptor.getClazz());
+                }
+            }
+        });
+
         JPanel typePanel = new JPanel();
         ((FlowLayout) typePanel.getLayout()).setVgap(0);
         typePanel.add(getTextField("type", "", false));
+        typePanel.add(infoButton);
 
-        GUIHelper.addGBComponent(componentPanel, mainLayout, namePanel, 1, 0, 1, 1, 1.0, 1.0, GridBagConstraints.VERTICAL, GridBagConstraints.WEST);
-        GUIHelper.addGBComponent(componentPanel, mainLayout, typePanel, 1, 1, 1, 1, 1.0, 1.0, GridBagConstraints.VERTICAL, GridBagConstraints.WEST);
+        namePanel.setMinimumSize(namePanel.getPreferredSize());
+        typePanel.setMinimumSize(typePanel.getPreferredSize());
+        GUIHelper.addGBComponent(componentPanel, mainLayout, namePanel, 1, 0, 1, 1, 1.0, 0, GridBagConstraints.NONE, GridBagConstraints.WEST);
+        GUIHelper.addGBComponent(componentPanel, mainLayout, typePanel, 1, 1, 1, 1, 1.0, 0, GridBagConstraints.NONE, GridBagConstraints.WEST);
 
         //create var table
         varTable = new JTable() {
@@ -161,7 +186,17 @@ public class ComponentPanel extends JPanel {
             @Override
             public Component prepareRenderer(TableCellRenderer renderer, int row, int column) {
                 Component c = super.prepareRenderer(renderer, row, column);
-                c.setForeground(getCellFontColor(row, column));
+                Color fg = getCellFontColor(row, column);
+                // Aqua marks the selected row dark blue, so keep its selection
+                // font there and show default values between font and background
+                if (AQUA && isRowSelected(row)) {
+                    Color sf = getSelectionForeground(), sb = getSelectionBackground();
+                    fg = !Color.LIGHT_GRAY.equals(fg) ? sf : new Color(
+                            (sf.getRed() + sb.getRed()) / 2,
+                            (sf.getGreen() + sb.getGreen()) / 2,
+                            (sf.getBlue() + sb.getBlue()) / 2);
+                }
+                c.setForeground(fg);
                 return c;
             }
         };
@@ -197,10 +232,11 @@ public class ComponentPanel extends JPanel {
 
         varTableModel = new DefaultTableModel(varTableColumnIds, 0);
         varTable.setModel(varTableModel);
-        varTable.setAutoResizeMode(JTable.AUTO_RESIZE_LAST_COLUMN);
+        varTable.setAutoResizeMode(JTable.AUTO_RESIZE_SUBSEQUENT_COLUMNS);
 
         JScrollPane varTableScroll = new JScrollPane(varTable);
         varTableScroll.setPreferredSize(TABLE_DIMENSION);
+        varTableScroll.setMinimumSize(MIN_TABLE_DIMENSION);
 
         //create panel that holds all contents of the var tab
         JPanel varPanel = new JPanel();
@@ -253,10 +289,11 @@ public class ComponentPanel extends JPanel {
         attributeTableColumnIds.add(JAMS.i18n("Value"));
         attributeTableModel = new DefaultTableModel(attributeTableColumnIds, 0);
         attributeTable.setModel(attributeTableModel);
-        attributeTable.setAutoResizeMode(JTable.AUTO_RESIZE_LAST_COLUMN);
+        attributeTable.setAutoResizeMode(JTable.AUTO_RESIZE_SUBSEQUENT_COLUMNS);
 
         JScrollPane attributeTableScroll = new JScrollPane(attributeTable);
         attributeTableScroll.setPreferredSize(TABLE_DIMENSION);
+        attributeTableScroll.setMinimumSize(MIN_TABLE_DIMENSION);
 
         //create panel that holds all contents of the attribute tab
         JPanel attributePanel = new JPanel();
@@ -312,26 +349,50 @@ public class ComponentPanel extends JPanel {
 
 //        configLabel = new JLabel(MODEL_CONFIG_STRING);
 //        configLabel.setFont(labelFont);
-        switchPanel = new JPanel();
+        switchPanel = new JPanel(new BorderLayout());
 //        switchPanel.setBackground(Color.red);
 
 //        JLabel attrOverviewLabel = new JLabel(ATTR_OVERVIEW_STRING);
 //        attrOverviewLabel.setFont(labelFont);
 //        GUIHelper.addGBComponent(componentPanel, mainLayout, new JPanel(), 0, 2, 4, 1, 1.0, 1.0);
 //        GUIHelper.addGBComponent(componentPanel, mainLayout, attrOverviewLabel, 0, 10, 4, 1, 0, 0);
-        GUIHelper.addGBComponent(componentPanel, mainLayout, tabPane, 0, 20, 4, 1, 1.0, 1.0, GridBagConstraints.VERTICAL, GridBagConstraints.WEST);
+        GUIHelper.addGBComponent(componentPanel, mainLayout, tabPane, 0, 20, 4, 1, 1.0, 0.5, GridBagConstraints.BOTH, GridBagConstraints.WEST);
 //        GUIHelper.addGBComponent(componentPanel, mainLayout, new JPanel(), 0, 25, 4, 1, 1.0, 1.0);
 //        GUIHelper.addGBComponent(componentPanel, mainLayout, configLabel, 0, 27, 4, 1, 0, 0);
-        GUIHelper.addGBComponent(componentPanel, mainLayout, switchPanel, 0, 30, 4, 1, 1.0, 1.0);
+        GUIHelper.addGBComponent(componentPanel, mainLayout, switchPanel, 0, 30, 4, 1, 1.0, 0.5);
 
-        switchPanel.add(attributeConfigPanel);
-//        switchPanel.add(new JPanel());
-        ((FlowLayout) switchPanel.getLayout()).setHgap(0);
-        ((FlowLayout) switchPanel.getLayout()).setVgap(0);
+        switchPanel.add(attributeConfigPanel, BorderLayout.CENTER);
 
         reset(DEFAULT_STRING);
-        setLayout(new FlowLayout(FlowLayout.LEFT));
-        add(componentPanel);
+        setLayout(new BorderLayout());
+        add(componentPanel, BorderLayout.CENTER);
+    }
+
+    // the panel fills the visible area of its scroll pane and is only
+    // scrolled when that is smaller than the panel's minimum size
+    @Override
+    public Dimension getPreferredScrollableViewportSize() {
+        return getPreferredSize();
+    }
+
+    @Override
+    public int getScrollableUnitIncrement(Rectangle visibleRect, int orientation, int direction) {
+        return 16;
+    }
+
+    @Override
+    public int getScrollableBlockIncrement(Rectangle visibleRect, int orientation, int direction) {
+        return orientation == SwingConstants.VERTICAL ? visibleRect.height : visibleRect.width;
+    }
+
+    @Override
+    public boolean getScrollableTracksViewportWidth() {
+        return getParent() instanceof JViewport && getParent().getWidth() >= getMinimumSize().width;
+    }
+
+    @Override
+    public boolean getScrollableTracksViewportHeight() {
+        return getParent() instanceof JViewport && getParent().getHeight() >= getMinimumSize().height;
     }
 
     private Color getCellFontColor(int row, int column) {
@@ -425,15 +486,13 @@ public class ComponentPanel extends JPanel {
         if (componentDescriptor.getType() == JAMSNode.MODEL_TYPE) {
             if (switchPanel.getComponents()[0] != view.getModelEditPanel()) {
                 switchPanel.remove(switchPanel.getComponents()[0]);
-                view.getModelEditPanel().setPreferredSize(switchPanel.getSize());
-                switchPanel.add(view.getModelEditPanel());
+                switchPanel.add(view.getModelEditPanel(), BorderLayout.CENTER);
 //                configLabel.setText(MODEL_CONFIG_STRING);
                 switchPanel.updateUI();
             }
         } else if (switchPanel.getComponents()[0] != attributeConfigPanel) {
             switchPanel.remove(switchPanel.getComponents()[0]);
-            attributeConfigPanel.setPreferredSize(new Dimension(switchPanel.getSize().width - 10, switchPanel.getSize().height));
-            switchPanel.add(attributeConfigPanel);
+            switchPanel.add(attributeConfigPanel, BorderLayout.CENTER);
 //                configLabel.setText(ATTR_CONFIG_STRING);
             this.updateUI();
         }
