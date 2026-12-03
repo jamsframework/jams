@@ -197,6 +197,7 @@ public class JUICE {
                 JAMSTools.handle(ex);
             }
         }
+        jams.tools.MacFileChooser.install();
 
         try {
             SwingUtilities.invokeAndWait(new Runnable() {

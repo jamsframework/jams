@@ -279,6 +279,7 @@ public class JAMSui {
                 JAMSTools.handle(ex);
             }
         }
+        jams.tools.MacFileChooser.install();
     }
 
     protected void startGUI() {

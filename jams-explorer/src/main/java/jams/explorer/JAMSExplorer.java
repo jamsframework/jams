@@ -112,6 +112,7 @@ public class JAMSExplorer {
             UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
         } catch (Exception evt) {
         }
+        jams.tools.MacFileChooser.install();
 
         try {
             SwingUtilities.invokeAndWait(new Runnable() {
