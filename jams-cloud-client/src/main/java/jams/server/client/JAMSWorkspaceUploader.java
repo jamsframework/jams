@@ -287,11 +287,27 @@ public class JAMSWorkspaceUploader {
         File wsDirectory = jamsWorkspace.getDirectory();
 
         try {
-            ws = workspaceController.detachAll(ws);
+            try {
+                ws = workspaceController.detachAll(ws);
+            } catch (javax.ws.rs.client.ResponseProcessingException rpex) {
+                if (rpex.getResponse().getStatus() != 403) {
+                    throw rpex;
+                }
+                // the stored ID belongs to a workspace the current user must
+                // not change (another user's or a read only one), so the
+                // workspace is uploaded as a new one
+                log(getClass(), Level.INFO, JAMS.i18n("No_permission_to_access_workspace_{0}_creating_new_one"), jamsWorkspace.getID());
+                ws = workspaceController.ensureExistance(-1, jamsWorkspace.getTitle());
+            }
 
             ws = uploadWorkspaceFiles(ws, wsDirectory, fileExclusion, handler);
             ws = uploadComponentLibs(ws, componentLibaries, handler);
             ws = uploadRuntimeLibs(ws, runtimeLibraries, handler);
+
+            // remember the server workspace, so the next upload replaces it
+            if (ws.getId() != null && ws.getId() != jamsWorkspace.getID()) {
+                jamsWorkspace.setID(ws.getId());
+            }
             return ws;
         } catch (javax.ws.rs.client.ResponseProcessingException rpex) {
             if (rpex.getResponse().getStatus() == 403) {
