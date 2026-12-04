@@ -77,6 +77,14 @@
             <artifactId>gt-shapefile</artifactId>
             <version>${geotools.version}</version>
         </dependency>
+        <!-- EPSG database for the catchment map: transformations between
+             datums (e.g. DHDN to WGS 84) without the "Failed to initialize
+             pivot CRSs" error -->
+        <dependency>
+            <groupId>org.geotools</groupId>
+            <artifactId>gt-epsg-hsql</artifactId>
+            <version>${geotools.version}</version>
+        </dependency>
         <dependency>
             <groupId>com.h2database</groupId>
             <artifactId>h2</artifactId>

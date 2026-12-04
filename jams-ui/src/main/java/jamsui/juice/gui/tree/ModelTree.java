@@ -60,6 +60,9 @@ import org.w3c.dom.Document;
 public class ModelTree extends JAMSTree {
 
     private ModelView view;
+    private JMenuItem showOnMapItem;
+    // datastore read by the component of the popup menu, null if none
+    private String mapStoreId;
     private JPopupMenu popup;
     private boolean smartExpand = true;
     private ModelIO modelIO;
@@ -146,6 +149,19 @@ public class ModelTree extends JAMSTree {
         popup.add(deleteItem);
         popup.add(moveUpItem);
         popup.add(moveDownItem);
+
+        showOnMapItem = new JMenuItem(JAMS.i18n("Show_Stations_On_Map"));
+        showOnMapItem.addActionListener(new ActionListener() {
+
+            @Override
+            public void actionPerformed(ActionEvent evt) {
+                if (mapStoreId != null) {
+                    view.openCatchmentMap(mapStoreId);
+                }
+            }
+        });
+        popup.addSeparator();
+        popup.add(showOnMapItem);
 
         addMouseListener(new MouseAdapter() {
 
@@ -338,11 +354,25 @@ public class ModelTree extends JAMSTree {
             try {
                 Class<?> clazz = ((ComponentDescriptor) node.getUserObject()).getClazz();
                 if (clazz != null) {
+                    mapStoreId = getDataStoreId((ComponentDescriptor) node.getUserObject());
+                    showOnMapItem.setEnabled(mapStoreId != null);
                     popup.show(this, evt.getX(), evt.getY());
                 }
             } catch (ClassCastException cce) {
             }
         }
+    }
+
+    /**
+     * @return the datastore a reader component reads (its attribute "id"),
+     * null if there is none
+     */
+    private static String getDataStoreId(ComponentDescriptor cd) {
+        jams.meta.ComponentField f = cd.getComponentFields().get("id");
+        if (f == null || f.getValue() == null || f.getValue().trim().isEmpty()) {
+            return null;
+        }
+        return f.getValue().trim();
     }
 
     private void displayComponentInfo() {

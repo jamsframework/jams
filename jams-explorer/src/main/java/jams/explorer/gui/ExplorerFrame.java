@@ -89,7 +89,7 @@ public class ExplorerFrame extends JFrame {
     protected static final int DIVIDER_WIDTH = 6;
     protected JFileChooser jfc = GUIHelper.getJFileChooser();
     protected WorkerDlg openWSDlg;
-    protected Action openWSAction, openSTPAction, exitAction, editPrefsAction,
+    protected Action openWSAction, openSTPAction, openMapAction, exitAction, editPrefsAction,
             sensitivityAnalysisAction, reloadWSAction, importDataAction, 
             browseServerAction, closeCurrentPanelAction;
     protected JLabel statusLabel;
@@ -160,6 +160,14 @@ public class ExplorerFrame extends JFrame {
             @Override
             public void actionPerformed(ActionEvent e) {
                 STPConfigurator stp = new STPConfigurator((JAMSExplorer) explorer);
+            }
+        };
+
+        openMapAction = new AbstractAction(JAMS.i18n("Catchment_Map")) {
+
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                showCatchmentMap();
             }
         };
 
@@ -236,6 +244,12 @@ public class ExplorerFrame extends JFrame {
         closeCurrentPanelButton.setToolTipText((String) closeCurrentPanelAction.getValue(Action.NAME));
         closeCurrentPanelButton.setIcon(new ImageIcon(getClass().getResource("/resources/images/close.png")));
         toolBar.add(closeCurrentPanelButton);        
+
+        JButton mapButton = new JButton(openMapAction);
+        mapButton.setText("");
+        mapButton.setToolTipText((String) openMapAction.getValue(Action.NAME));
+        mapButton.setIcon(new jams.explorer.map.MapIcon(32));
+        toolBar.add(mapButton);
         
 
 //        JButton wsEditButton = new JButton(editWSAction);
@@ -302,6 +316,8 @@ public class ExplorerFrame extends JFrame {
         JMenuItem stpItem = new JMenuItem(openSTPAction);
 //        stpIcon.setAccelerator()
         plotMenu.add(stpItem);
+
+        plotMenu.add(new JMenuItem(openMapAction));
 
         //<editor-fold defaultstate="collapsed" desc="Ensembles Menu">
         JMenu ensemblesMenu = new JMenu("Ensembles");
@@ -630,6 +646,29 @@ public class ExplorerFrame extends JFrame {
     /**
      * @return the tPane
      */
+    /**
+     * Shows the catchment map of the current workspace, in its existing tab if
+     * there is one.
+     *
+     * @param storeIds time series datastores whose stations are shown
+     */
+    public void showCatchmentMap(String... storeIds) {
+        if (explorer.getWorkspace() == null) {
+            return;
+        }
+        for (int i = 0; i < tPane.getTabCount(); i++) {
+            Component c = tPane.getComponentAt(i);
+            if (c instanceof jams.explorer.map.CatchmentMapPanel
+                    && ((jams.explorer.map.CatchmentMapPanel) c).getWorkspace() == explorer.getWorkspace()) {
+                ((jams.explorer.map.CatchmentMapPanel) c).showStores(storeIds);
+                tPane.setSelectedIndex(i);
+                return;
+            }
+        }
+        tPane.addTab(JAMS.i18n("Catchment_Map"), new jams.explorer.map.CatchmentMapPanel(explorer.getWorkspace(), storeIds));
+        tPane.setSelectedIndex(tPane.getTabCount() - 1);
+    }
+
     public JTabbedPane getTPane() {
         return tPane;
     }

@@ -761,6 +761,19 @@ public class ModelView {
     }
 
     public void openExplorer() {
+        openExplorer(null);
+    }
+
+    /**
+     * Opens JADE with the catchment map of the workspace.
+     *
+     * @param storeIds time series datastores whose stations are shown
+     */
+    public void openCatchmentMap(String... storeIds) {
+        openExplorer(storeIds);
+    }
+
+    private void openExplorer(String[] mapStoreIds) {
 
         String workspacePath = getModelDescriptor().getWorkspacePath();
         File workspaceFile = new File(workspacePath);
@@ -784,6 +797,10 @@ public class ModelView {
             }
 
             theExplorer.getExplorerFrame().setVisible(true);
+            if (mapStoreIds != null) {
+                theExplorer.getExplorerFrame().showCatchmentMap(mapStoreIds);
+                theExplorer.getExplorerFrame().toFront();
+            }
         } catch (NoClassDefFoundError ncdfe) {
             Logger.getLogger(ModelView.class.getName()).log(Level.SEVERE, ncdfe.getMessage(), ncdfe);
             GUIHelper.showInfoDlg(JUICE.getJuiceFrame(), jams.JAMS.i18n("ExplorerDisabled"), jams.JAMS.i18n("Info"));

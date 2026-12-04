@@ -112,7 +112,7 @@ public class JUICEFrame extends JFrame {
     private Action saveModelParamAction;
     private Action runModelAction;
     private Action runModelFromLauncherAction;
-    private Action jadeAction;
+    private Action jadeAction, mapAction;
     private Action wsBrowseAction;
     private Action infoLogAction;
     private Action errorLogAction;
@@ -464,6 +464,14 @@ public class JUICEFrame extends JFrame {
             }
         };
 
+        mapAction = new AbstractAction(JAMS.i18n("Catchment_Map")) {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                ModelView view = getCurrentView();
+                view.openCatchmentMap();
+            }
+        };
+
         wsBrowseAction = new AbstractAction(JAMS.i18n("Browse_WS_Dir")) {
             @Override
             public void actionPerformed(ActionEvent e) {
@@ -657,6 +665,12 @@ public class JUICEFrame extends JFrame {
         jadeButton.setIcon(new ImageIcon(getClass().getResource("/resources/images/ws_jade.png")));
         toolBar.add(jadeButton);
 
+        JButton mapButton = new JButton(mapAction);
+        mapButton.setText("");
+        mapButton.setToolTipText(JAMS.i18n("Catchment_Map"));
+        mapButton.setIcon(new jams.explorer.map.MapIcon(32));
+        toolBar.add(mapButton);
+
 //        JButton wsCreateButton = new JButton(wsCreateAction);
 //        wsCreateButton.setText("");
 //        wsCreateButton.setToolTipText(JAMS.i18n("Create_WS_Dir"));
@@ -804,6 +818,10 @@ public class JUICEFrame extends JFrame {
         jadeItem.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_J, ActionEvent.CTRL_MASK));
         modelMenu.add(jadeItem);
 
+        JMenuItem mapItem = new JMenuItem(mapAction);
+        mapAction.setEnabled(false);
+        modelMenu.add(mapItem);
+
         JMenuItem browserItem = new JMenuItem(wsBrowseAction);
         wsBrowseAction.setEnabled(false);
         browserItem.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_E, ActionEvent.CTRL_MASK));
@@ -931,6 +949,7 @@ public class JUICEFrame extends JFrame {
 //                    JUICEFrame.this.runModelRemoteAction.setEnabled(true);
                     JUICEFrame.this.runModelFromLauncherAction.setEnabled(true);
                     JUICEFrame.this.jadeAction.setEnabled(true);
+                    JUICEFrame.this.mapAction.setEnabled(true);
                     JUICEFrame.this.wsBrowseAction.setEnabled(true);
                     JUICEFrame.this.wsPrefsAction.setEnabled(true);
                     JUICEFrame.this.wsCreateAction.setEnabled(true);
@@ -946,6 +965,7 @@ public class JUICEFrame extends JFrame {
 //                    JUICEFrame.this.runModelRemoteAction.setEnabled(false);
                     JUICEFrame.this.runModelFromLauncherAction.setEnabled(false);
                     JUICEFrame.this.jadeAction.setEnabled(false);
+                    JUICEFrame.this.mapAction.setEnabled(false);
                     JUICEFrame.this.wsBrowseAction.setEnabled(false);
                     JUICEFrame.this.wsPrefsAction.setEnabled(false);
                     JUICEFrame.this.wsCreateAction.setEnabled(false);
