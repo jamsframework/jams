@@ -105,12 +105,13 @@ public class DisplayManager implements Observer {
     }
 
     public void removeDisplay(Component panel) {
-        for (Map.Entry<String, Component> e : dataPanels.entrySet()) {
-            if (e.getValue() == panel) {
-                removeDisplay(e.getKey());
-            }
+        if (panel == null) {
+            return;
         }
-    }    
+        dataPanels.values().removeIf(c -> c == panel);
+        // also tabs that are not data panels, e.g. the catchment map
+        explorer.getExplorerFrame().getTPane().remove(panel);
+    }
     
     public void displayDS(DSTreeNode node) {
 
