@@ -178,7 +178,7 @@ public class PropertyDlg extends JDialog {
         JPanel localePanel = new JPanel(new BorderLayout());
         localePanel.setPreferredSize(new Dimension(100, JCOMP_HEIGHT));
         localePanel.add(locale, BorderLayout.WEST);
-        locale.setModel(new javax.swing.DefaultComboBoxModel(new String[] {"", "en", "de", "pt", "vn"}));
+        locale.setModel(new javax.swing.DefaultComboBoxModel(new String[] {"", "en", "de"}));
         GUIHelper.addGBComponent(contentPanel, gbl, localePanel, 1, y, 1, 1, 1, 1);
 
         y++;
