@@ -156,7 +156,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           VERSION="${{ steps.version.outputs.version }}"
-          PREV_TAG=$(git describe --tags --abbrev=0 "v$VERSION^" 2>/dev/null || true)
+          # release tags sit on their own "Release X.Y.Z" commits next to
+          # main, so the previous release is found by version, and the
+          # changelog starts at the main commit it was built from
+          PREV_TAG=$(git tag -l 'v*' --sort=-v:refname | grep -vx "v$VERSION" | head -1)
+          NOTES="docs/release-notes/$VERSION.md"
           {
             echo "JAMS $VERSION — ready-to-run application bundle."
             echo
@@ -164,13 +168,16 @@ jobs:
             echo
             echo "Included model component libraries: ${MODEL_MODULES//,/, } (from the [jamsmodels](https://github.com/jamsframework/jamsmodels) repository)."
             echo
-            # only list commits that actually touch application source, so
-            # housekeeping (mailmap, docs, CI/release-workflow tweaks,
-            # version-bump commits) doesn't clutter the release notes
-            if [ -n "$PREV_TAG" ]; then
+            # release notes written for this version, if there are any
+            if [ -f "$NOTES" ]; then
+              cat "$NOTES"
+            # otherwise only list commits that actually touch application
+            # source, so housekeeping (mailmap, docs, CI/release-workflow
+            # tweaks, version-bump commits) doesn't clutter the release notes
+            elif [ -n "$PREV_TAG" ]; then
               echo "## Changes since $PREV_TAG"
               echo
-              git log --pretty=format:"- %s (%h)" --no-merges "$PREV_TAG..HEAD" -- ':(glob)*/src/main/**'
+              git log --pretty=format:"- %s (%h)" --no-merges "$(git merge-base "$PREV_TAG" HEAD)..HEAD" -- ':(glob)*/src/main/**'
             else
               echo "## Changes"
               echo
