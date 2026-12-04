@@ -644,7 +644,7 @@ public class JUICEFrame extends JFrame {
         JButton dataflowButton = new JButton(dataflowAction);
         dataflowButton.setText("");
         dataflowButton.setToolTipText(JAMS.i18n("Show_Data_Flow"));
-        dataflowButton.setIcon(new ImageIcon(getClass().getResource("/resources/images/DataFlow.png")));
+        dataflowButton.setIcon(new DataFlowIcon(32));
         toolBar.add(dataflowButton);
 
         JButton wsBrowseButton = new JButton(wsBrowseAction);
