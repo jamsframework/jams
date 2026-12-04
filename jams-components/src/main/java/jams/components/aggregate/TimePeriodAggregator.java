@@ -478,7 +478,7 @@ public class TimePeriodAggregator extends JAMSComponent {
         }else if (mode.compareToIgnoreCase("custom")==0){
             return AggregationTimePeriod.CUSTOM;
         }else{
-            getModel().getRuntime().sendErrorMsg(MessageFormat.format(JAMS.i18n("Unknown time unit:" + mode + ".\nPossible values are daily, monthly, yearly and decadly."), getInstanceName()));
+            getModel().getRuntime().sendErrorMsg(MessageFormat.format(JAMS.i18n("Unknown_time_unit_{0}"), mode));
             return null;
         }   
     }
@@ -497,7 +497,7 @@ public class TimePeriodAggregator extends JAMSComponent {
         }else if (mode.compareToIgnoreCase("independent")==0){
             return AggregationMode.INDEPENDENT;
         }else{
-            getModel().getRuntime().sendErrorMsg(MessageFormat.format(JAMS.i18n("Unknown aggregation mode:" + mode + ".\nPossible values are sum, average, min, max, independent"), getInstanceName()));
+            getModel().getRuntime().sendErrorMsg(MessageFormat.format(JAMS.i18n("Unknown_aggregation_mode_{0}"), mode));
             return null;
         } 
     }

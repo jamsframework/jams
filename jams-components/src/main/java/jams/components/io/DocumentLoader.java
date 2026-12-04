@@ -73,7 +73,7 @@ public class DocumentLoader extends JAMSComponent{
                 return JAMS.i18n("The_model_definition_file_") + modelFilename + JAMS.i18n("_contained_errors!");
             }                        
         }catch(Exception e){
-            return JAMS.i18n("Can^t_load_model_file,_because_") + e.toString();
+            return JAMS.i18n("Cant_load_model_file,_because_") + e.toString();
         } 
         return null;
     }

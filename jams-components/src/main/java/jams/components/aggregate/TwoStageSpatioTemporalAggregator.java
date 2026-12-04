@@ -57,7 +57,7 @@ public class TwoStageSpatioTemporalAggregator extends SpatioTemporalAggregator {
         }
 
         if (outerTimeUnitID == null) {
-            getModel().getRuntime().sendErrorMsg(MessageFormat.format(JAMS.i18n("Unknown time unit:" + outerTimeUnit.getValue() + ".\nPossible values are daily, monthly, yearly and decadly."), getInstanceName()));
+            getModel().getRuntime().sendErrorMsg(MessageFormat.format(JAMS.i18n("Unknown_time_unit_{0}"), outerTimeUnit.getValue()));
         }
         return true;
     }
@@ -68,7 +68,7 @@ public class TwoStageSpatioTemporalAggregator extends SpatioTemporalAggregator {
                 
         outerTimeUnitID = AggregationTimePeriod.fromString(outerTimeUnit.getValue());
         if (outerTimeUnitID == null) {
-            getModel().getRuntime().sendErrorMsg(MessageFormat.format(JAMS.i18n("Unknown time unit:" + outerTimeUnit.getValue() + ".\nPossible values are daily, monthly, yearly and decadly."), getInstanceName()));
+            getModel().getRuntime().sendErrorMsg(MessageFormat.format(JAMS.i18n("Unknown_time_unit_{0}"), outerTimeUnit.getValue()));
         }
         outerAggregationModeID = new AggregationMode[n];
 

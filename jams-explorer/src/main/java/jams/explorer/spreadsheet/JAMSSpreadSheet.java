@@ -778,7 +778,7 @@ public class JAMSSpreadSheet extends JPanel {
                 }
                 dates[i] = date;
             } catch (ParseException pe) {
-                Logger.getLogger(this.getClass().getName()).log(Level.WARNING, JAMS.i18n("Unable to parse date " + dateColumn[i]), pe);
+                Logger.getLogger(this.getClass().getName()).log(Level.WARNING, java.text.MessageFormat.format(JAMS.i18n("Unable_to_parse_date_{0}"), dateColumn[i]), pe);
             }
         }
 
@@ -801,7 +801,7 @@ public class JAMSSpreadSheet extends JPanel {
                     try {
                         y[c] = Double.parseDouble(data[j]);
                     } catch (NumberFormatException nfe) {
-                        Logger.getLogger(this.getClass().getName()).log(Level.WARNING, JAMS.i18n("Unable to parse value " + data[j]), nfe);
+                        Logger.getLogger(this.getClass().getName()).log(Level.WARNING, java.text.MessageFormat.format(JAMS.i18n("Unable_to_parse_value_{0}"), data[j]), nfe);
                     }
                     c++;
                 }
