@@ -100,6 +100,54 @@ public class ComponentAttributePanel extends JPanel {
     private JTextField filterText;
     private int fieldHeight;
     private List<String> allAttributeNames = new ArrayList<String>();
+    // attributes of an array field in link order; the attribute list only
+    // adds and removes, the order is changed in linkOrderList
+    private final List<String> linkOrder = new ArrayList<String>();
+    private final DefaultListModel<String> linkOrderModel = new DefaultListModel<String>();
+    private JList<String> linkOrderList;
+    private JButton orderUpButton, orderDownButton;
+    private JPanel linkHolder, linkOrderPanel;
+    private JLabel linkLabel;
+    private JPanel filler;
+    private int linkInsetBottom;
+    private final ToggleSelectionModel toggleSelection = new ToggleSelectionModel();
+
+    /**
+     * Selection of the attribute list for array fields: a mouse click switches
+     * the clicked attribute on or off instead of replacing the selection, so
+     * that a click by mistake does not remove all links. Shift+click adds a
+     * range. Selections made by the program and with the keyboard work as
+     * usual.
+     */
+    private static class ToggleSelectionModel extends DefaultListSelectionModel {
+
+        boolean toggle;
+        private boolean gestureHandled;
+
+        @Override
+        public void setSelectionInterval(int index0, int index1) {
+            if (!toggle || !getValueIsAdjusting()) {
+                super.setSelectionInterval(index0, index1);
+                return;
+            }
+            // only the press of a mouse gesture counts, not the drag
+            if (gestureHandled) {
+                return;
+            }
+            gestureHandled = true;
+            if (index0 == index1 && isSelectedIndex(index0)) {
+                removeSelectionInterval(index0, index1);
+            } else {
+                addSelectionInterval(index0, index1);
+            }
+        }
+
+        @Override
+        public void setValueIsAdjusting(boolean adjusting) {
+            gestureHandled = false;
+            super.setValueIsAdjusting(adjusting);
+        }
+    }
 
     public ComponentAttributePanel() {
 
@@ -126,8 +174,9 @@ public class ComponentAttributePanel extends JPanel {
 
 //        GUIHelper.addGBComponent(infoPanel, infoLayout, new JLabel(JAMS.i18n("Component:")), 0, 0, 1, 1, 0, 0, GridBagConstraints.NONE, GridBagConstraints.NORTHWEST);
         GUIHelper.addGBComponent(infoPanel, infoLayout, new JLabel(JAMS.i18n("Local_name:")), 0, 10, 1, 1, 0, 0, GridBagConstraints.NONE, GridBagConstraints.WEST);
-        GUIHelper.addGBComponent(infoPanel, infoLayout, new JLabel(JAMS.i18n("Link:")), 0, 15, 1, 1, 0, 0, GridBagConstraints.NONE, GridBagConstraints.WEST);
-        GUIHelper.addGBComponent(infoPanel, infoLayout, new JLabel(JAMS.i18n("Value:")), 0, 20, 1, 1, 0, 0, GridBagConstraints.NONE, GridBagConstraints.WEST);
+        linkLabel = new JLabel(JAMS.i18n("Link:"));
+        GUIHelper.addGBComponent(infoPanel, infoLayout, linkLabel, 0, 15, 1, 1, 0, 0, GridBagConstraints.NONE, GridBagConstraints.WEST);
+        GUIHelper.addGBComponent(infoPanel, infoLayout, new JLabel(JAMS.i18n("Value:")), 0, 14, 1, 1, 0, 0, GridBagConstraints.NONE, GridBagConstraints.WEST);
         GUIHelper.addGBComponent(infoPanel, infoLayout, new JLabel(JAMS.i18n("Info:")), 0, 12, 1, 1, 0, 0, GridBagConstraints.NONE, GridBagConstraints.NORTHWEST);
 
         localNameText = new JTextField();
@@ -141,7 +190,13 @@ public class ComponentAttributePanel extends JPanel {
         // read only field lower than the field
         linkText.setBorder(BorderFactory.createEtchedBorder());
         linkText.setPreferredSize(new Dimension(320, linkText.getPreferredSize().height));
-        GUIHelper.addGBComponent(infoPanel, infoLayout, linkText, 1, 15, 1, 1, 1, 0, GridBagConstraints.HORIZONTAL, GridBagConstraints.CENTER);
+        // holds the link field, or the ordered list of linked attributes for
+        // array fields
+        linkHolder = new JPanel(new BorderLayout());
+        linkHolder.add(linkText, BorderLayout.CENTER);
+        GUIHelper.addGBComponent(infoPanel, infoLayout, linkHolder, 1, 15, 1, 1, 1, 0, GridBagConstraints.HORIZONTAL, GridBagConstraints.CENTER);
+        linkInsetBottom = infoLayout.getConstraints(linkHolder).insets.bottom;
+        createLinkOrderPanel();
 
         linkButton = new JToggleButton("LINK");
         linkButton.setMargin(new Insets(1, 1, 1, 1));
@@ -154,7 +209,7 @@ public class ComponentAttributePanel extends JPanel {
 //        valuePanel.setBackground(Color.yellow);
         valuePanel.setLayout(new BorderLayout());
 
-        GUIHelper.addGBComponent(infoPanel, infoLayout, valuePanel, 1, 20, 1, 1, 1, 0, GridBagConstraints.HORIZONTAL, GridBagConstraints.CENTER);
+        GUIHelper.addGBComponent(infoPanel, infoLayout, valuePanel, 1, 14, 1, 1, 1, 0, GridBagConstraints.HORIZONTAL, GridBagConstraints.CENTER);
 
         setButton = new JToggleButton("SET");
         setButton.setMargin(new Insets(1, 1, 1, 1));
@@ -179,8 +234,13 @@ public class ComponentAttributePanel extends JPanel {
         linkText.setMinimumSize(new Dimension(100, fieldHeight));
         localNameText.setPreferredSize(new Dimension(320, fieldHeight));
         localNameText.setMinimumSize(new Dimension(100, fieldHeight));
+        // the ordered list asks for no more height than the link field, so
+        // the panel keeps its height when switching between scalar and array
+        // attributes; the list grows into the free space only
+        linkOrderPanel.setPreferredSize(new Dimension(320, fieldHeight));
+        linkOrderPanel.setMinimumSize(new Dimension(100, fieldHeight));
 
-        GUIHelper.addGBComponent(infoPanel, infoLayout, setButton, 2, 20, 1, 1, 0, 0, GridBagConstraints.NONE, GridBagConstraints.CENTER);
+        GUIHelper.addGBComponent(infoPanel, infoLayout, setButton, 2, 14, 1, 1, 0, 0, GridBagConstraints.NONE, GridBagConstraints.CENTER);
 
         descriptionText = new JTextPane();
         descriptionText.setContentType("text/plain");
@@ -192,7 +252,15 @@ public class ComponentAttributePanel extends JPanel {
         scroll.setMinimumSize(new Dimension(100, 40));
         GUIHelper.addGBComponent(infoPanel, infoLayout, scroll, 1, 12, 1, 1, 1, 0, GridBagConstraints.BOTH, GridBagConstraints.NORTHWEST);
         // keeps the rows at the top, the list on the right gets the height
-        GUIHelper.addGBComponent(infoPanel, infoLayout, new JPanel(), 0, 30, 3, 1, 0, 1, GridBagConstraints.BOTH, GridBagConstraints.NORTHWEST);
+        filler = new JPanel();
+        // no height of its own: the panel height is the same for scalar and
+        // array attributes
+        filler.setPreferredSize(new Dimension(0, 0));
+        filler.setMinimumSize(new Dimension(0, 0));
+        GUIHelper.addGBComponent(infoPanel, infoLayout, filler, 0, 30, 3, 1, 0, 1, GridBagConstraints.BOTH, GridBagConstraints.NORTHWEST);
+        GridBagConstraints fillerGbc = infoLayout.getConstraints(filler);
+        fillerGbc.insets = new Insets(0, 0, 0, 0);
+        infoLayout.setConstraints(filler, fillerGbc);
 
         contextCombo = new JComboBox();
 
@@ -260,6 +328,7 @@ public class ComponentAttributePanel extends JPanel {
         listPanel.add(listHeader, BorderLayout.NORTH);
 
         attributeList = new JList();
+        attributeList.setSelectionModel(toggleSelection);
         // attributes the field is linked to are shown in bold
         attributeList.setCellRenderer(new DefaultListCellRenderer() {
             @Override
@@ -283,6 +352,133 @@ public class ComponentAttributePanel extends JPanel {
     }
 
     private static final int AQUA_BUTTON_HEIGHT = 26;
+
+    /**
+     * The ordered list of linked attributes of array fields, with buttons to
+     * move the selected attribute up and down.
+     */
+    private void createLinkOrderPanel() {
+        linkOrderList = new JList<String>(linkOrderModel);
+        linkOrderList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        linkOrderList.setVisibleRowCount(4);
+        linkOrderList.addListSelectionListener(new ListSelectionListener() {
+            @Override
+            public void valueChanged(ListSelectionEvent e) {
+                updateOrderButtons();
+            }
+        });
+        JScrollPane scroll = new JScrollPane(linkOrderList);
+
+        orderUpButton = new JButton("\u25B2");
+        orderUpButton.setToolTipText(JAMS.i18n("Move_up"));
+        orderDownButton = new JButton("\u25BC");
+        orderDownButton.setToolTipText(JAMS.i18n("Move_down"));
+        for (JButton b : new JButton[]{orderUpButton, orderDownButton}) {
+            b.setMargin(new Insets(0, 0, 0, 0));
+            b.setFocusable(false);
+            b.putClientProperty("JButton.buttonType", "square");
+            b.setPreferredSize(new Dimension(28, 24));
+        }
+        orderUpButton.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                moveLinked(-1);
+            }
+        });
+        orderDownButton.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                moveLinked(1);
+            }
+        });
+        JPanel buttons = new JPanel(new GridLayout(2, 1, 0, 2));
+        buttons.add(orderUpButton);
+        buttons.add(orderDownButton);
+        JPanel buttonColumn = new JPanel(new BorderLayout());
+        buttonColumn.setBorder(BorderFactory.createEmptyBorder(0, 3, 0, 0));
+        buttonColumn.add(buttons, BorderLayout.NORTH);
+
+        linkOrderPanel = new JPanel(new BorderLayout());
+        linkOrderPanel.add(scroll, BorderLayout.CENTER);
+        linkOrderPanel.add(buttonColumn, BorderLayout.EAST);
+        updateOrderButtons();
+    }
+
+    /**
+     * Shows the link field, or for array fields the ordered list.
+     */
+    private void showLinkComponent(boolean ordered) {
+        Component c = ordered ? linkOrderPanel : linkText;
+        if (linkHolder.getComponentCount() == 1 && linkHolder.getComponent(0) == c) {
+            return;
+        }
+        linkHolder.removeAll();
+        linkHolder.add(c, BorderLayout.CENTER);
+        // label and button at the top of the list, centered at the field
+        int anchor = ordered ? GridBagConstraints.NORTHWEST : GridBagConstraints.WEST;
+        for (Component k : new Component[]{linkLabel, linkButton}) {
+            GridBagConstraints gbc = infoLayout.getConstraints(k);
+            gbc.anchor = k == linkButton ? (ordered ? GridBagConstraints.NORTH : GridBagConstraints.CENTER) : anchor;
+            infoLayout.setConstraints(k, gbc);
+        }
+        // the ordered list takes the free height, the single field does not
+        GridBagConstraints gbc = infoLayout.getConstraints(linkHolder);
+        gbc.fill = ordered ? GridBagConstraints.BOTH : GridBagConstraints.HORIZONTAL;
+        gbc.weighty = ordered ? 1 : 0;
+        infoLayout.setConstraints(linkHolder, gbc);
+        // the filler keeps the rows at the top, the list reaches the bottom
+        gbc.insets = new Insets(gbc.insets.top, gbc.insets.left, ordered ? 0 : linkInsetBottom, gbc.insets.right);
+        infoLayout.setConstraints(linkHolder, gbc);
+        gbc = infoLayout.getConstraints(filler);
+        gbc.weighty = ordered ? 0 : 1;
+        infoLayout.setConstraints(filler, gbc);
+        infoPanel.revalidate();
+        infoPanel.repaint();
+    }
+
+    private void updateLinkOrderModel() {
+        String selected = linkOrderList.getSelectedValue();
+        linkOrderModel.clear();
+        for (String name : linkOrder) {
+            linkOrderModel.addElement(name);
+        }
+        if (selected != null) {
+            linkOrderList.setSelectedValue(selected, true);
+        }
+        updateOrderButtons();
+    }
+
+    private void updateOrderButtons() {
+        int i = linkOrderList.getSelectedIndex();
+        orderUpButton.setEnabled(i > 0);
+        orderDownButton.setEnabled(i >= 0 && i < linkOrderModel.getSize() - 1);
+    }
+
+    /**
+     * Moves the selected linked attribute one position up (-1) or down (1)
+     * and links the field again with the new order.
+     */
+    private void moveLinked(int step) {
+        int i = linkOrderList.getSelectedIndex();
+        int j = i + step;
+        if (i < 0 || j < 0 || j >= linkOrder.size()) {
+            return;
+        }
+        Collections.swap(linkOrder, i, j);
+        updateLinkOrderModel();
+        linkOrderList.setSelectedIndex(j);
+        linkOrderList.ensureIndexIsVisible(j);
+        if (field != null && !field.getContextAttributes().isEmpty()) {
+            try {
+                field.linkToAttribute(field.getContext(), String.join(";", linkOrder));
+            } catch (JAMSException ex) {
+                Logger.getLogger(ComponentAttributePanel.class.getName()).warning(ex.getHeader() + "\n" + ex.getMessage());
+            }
+            linkText.setText(field.getContext() + "." + field.getAttribute());
+            this.component.setChanged();
+            this.component.notifyObservers(field);
+        }
+    }
 
     private static boolean isAqua() {
         return "Aqua".equals(UIManager.getLookAndFeel().getID());
@@ -312,14 +508,26 @@ public class ComponentAttributePanel extends JPanel {
             return;
         }
 
-        String attributeString = "";
-        Object[] values = attributeList.getSelectedValues();
-        if (values.length > 0) {
-            for (Object o : values) {
-                attributeString += ";" + o;
-            }
-            attributeString = attributeString.substring(1);
+        // keep the order of attributes that stay selected, append new ones
+        List<String> selected = new ArrayList<String>();
+        for (Object o : attributeList.getSelectedValues()) {
+            selected.add(String.valueOf(o));
         }
+        List<String> order = new ArrayList<String>();
+        for (String name : linkOrder) {
+            if (selected.contains(name)) {
+                order.add(name);
+            }
+        }
+        for (String name : selected) {
+            if (!order.contains(name)) {
+                order.add(name);
+            }
+        }
+        linkOrder.clear();
+        linkOrder.addAll(order);
+        updateLinkOrderModel();
+        String attributeString = String.join(";", order);
 
         ContextDescriptor context = (ContextDescriptor) contextCombo.getSelectedItem();
 
@@ -384,6 +592,13 @@ public class ComponentAttributePanel extends JPanel {
     }
 
     private void updateAttributeLinkGUI() {
+
+        linkOrder.clear();
+        if (!field.getContextAttributes().isEmpty() && !StringTools.isEmptyString(field.getAttribute())) {
+            linkOrder.addAll(Arrays.asList(field.getAttribute().split(";")));
+        }
+        updateLinkOrderModel();
+        showLinkComponent(type.isArray());
 
         //adjust context input components according to context attributes
         if (field.getContextAttributes().isEmpty()) {
@@ -571,6 +786,7 @@ public class ComponentAttributePanel extends JPanel {
             attributeList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
             attributeList.setEnabled(true);
         }
+        toggleSelection.toggle = type.isArray();
 
         DefaultListModel lModel = new DefaultListModel();
         for (String name : allAttributeNames) {
@@ -638,6 +854,9 @@ public class ComponentAttributePanel extends JPanel {
         descriptionText.setText(null);
 //        compNameText.setText(null);
         linkText.setText(null);
+        linkOrder.clear();
+        updateLinkOrderModel();
+        showLinkComponent(false);
         if (valueInput != null) {
             valuePanel.remove(valueInput.getComponent());
             valuePanel.updateUI();
