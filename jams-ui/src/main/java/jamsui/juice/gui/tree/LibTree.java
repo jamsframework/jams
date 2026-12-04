@@ -85,7 +85,7 @@ public class LibTree extends JAMSTree {
 
         addMouseListener(new MouseAdapter() {
             public void mousePressed(MouseEvent evt) {
-                if (evt.getButton() == MouseEvent.BUTTON3) {
+                if (jams.gui.tools.GUIHelper.isPopupClick(evt)) {
                     showPopup(evt);
                 }
             }

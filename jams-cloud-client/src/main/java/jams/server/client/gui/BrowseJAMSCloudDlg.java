@@ -845,7 +845,7 @@ public class BrowseJAMSCloudDlg extends JDialog {
 
             @Override
             public void mouseReleased(MouseEvent e) {
-                if (e.getButton() != MouseEvent.BUTTON3) {
+                if (!jams.gui.tools.GUIHelper.isPopupClick(e)) {
                     return;
                 }
                 Object userObject = workspaceTree.getUserObjectAtLocation(e);
@@ -897,7 +897,7 @@ public class BrowseJAMSCloudDlg extends JDialog {
 
             @Override
             public void mouseReleased(MouseEvent e) {
-                if (e.getButton() != MouseEvent.BUTTON3) {
+                if (!jams.gui.tools.GUIHelper.isPopupClick(e)) {
                     return;
                 }
                 Object userObject = jobsTree.getUserObjectAtLocation(e);

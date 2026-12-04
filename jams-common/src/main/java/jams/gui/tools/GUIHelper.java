@@ -33,6 +33,7 @@ import java.awt.Dimension;
 import java.awt.Point;
 import java.awt.Toolkit;
 import java.awt.Window;
+import java.awt.event.MouseEvent;
 import java.io.File;
 import java.lang.reflect.Method;
 import java.util.HashMap;
@@ -53,6 +54,31 @@ import javax.swing.filechooser.FileSystemView;
  *
  */
 public class GUIHelper {
+
+    private static final boolean MAC = System.getProperty("os.name", "").startsWith("Mac");
+
+    /**
+     * Checks for a click that opens a context menu: the right mouse button,
+     * on macOS also Ctrl+click, the context click of trackpads and single
+     * button mice, which Java reports as left button with Ctrl.
+     *
+     * @param e the mouse event
+     * @return true for a context menu click
+     */
+    public static boolean isPopupClick(MouseEvent e) {
+        return e.getButton() == MouseEvent.BUTTON3
+                || (MAC && e.getButton() == MouseEvent.BUTTON1 && e.isControlDown());
+    }
+
+    /**
+     * Checks for the key that adds to a selection: Ctrl, on macOS Cmd.
+     *
+     * @param e the mouse event
+     * @return true if the key is down
+     */
+    public static boolean isSelectionModifierDown(MouseEvent e) {
+        return (e.getModifiersEx() & Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx()) != 0;
+    }
 
     public static final int NO_OPTION = JOptionPane.NO_OPTION;
     public static final int YES_OPTION = JOptionPane.YES_OPTION;

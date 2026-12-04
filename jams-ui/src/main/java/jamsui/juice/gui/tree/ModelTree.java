@@ -151,8 +151,8 @@ public class ModelTree extends JAMSTree {
 
             @Override
             public void mousePressed(MouseEvent evt) {
-                if (evt.getButton() == MouseEvent.BUTTON3) {
-                    if (!evt.isControlDown() && !evt.isShiftDown()) {
+                if (jams.gui.tools.GUIHelper.isPopupClick(evt)) {
+                    if (!jams.gui.tools.GUIHelper.isSelectionModifierDown(evt) && !evt.isShiftDown()) {
                         ModelTree.this.setSelectionPath(null);
                     }
                     showPopup(evt);
