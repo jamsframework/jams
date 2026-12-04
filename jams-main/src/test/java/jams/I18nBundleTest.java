@@ -41,22 +41,45 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 /**
- * Checks the language files of JAMS: English and German must have the same
- * keys, no key may be defined twice, and every key that the Java sources of
- * the JAMS modules ask for with JAMS.i18n("...") must exist. Keys that are put
- * together at runtime from text and data, e.g. JAMS.i18n("Unknown unit " +
- * unit), are reported as well: such keys can never be in a language file, use
- * MessageFormat with a {0} placeholder instead.
+ * Checks the language files of JAMS (JAMSBundle) and of the model
+ * documentation (DOKUBundle): English and German must have the same keys, no
+ * key may be defined twice, and every key that the Java sources of the JAMS
+ * modules ask for, with JAMS.i18n("...") or Bundle.resources.getString("..."),
+ * must exist. Keys that are put together at runtime from text and data, e.g.
+ * JAMS.i18n("Unknown unit " + unit), are reported as well: such keys can never
+ * be in a language file, use MessageFormat with a {0} placeholder instead.
  */
 public class I18nBundleTest {
 
-    private static final Path I18N = Paths.get("src/main/java/resources/i18n");
-    private static final String EN = "JAMSBundle.properties";
-    private static final String DE = "JAMSBundle_de.properties";
+    /**
+     * A language file and the call that reads from it in the sources.
+     */
+    private static final class Bundle {
 
-    // JAMS.i18n( followed by one or more string literals joined with +
-    private static final Pattern CALL = Pattern.compile(
-            "JAMS\\.i18n\\(\\s*(\"(?:[^\"\\\\]|\\\\.)*\"(?:\\s*\\+\\s*\"(?:[^\"\\\\]|\\\\.)*\")*)\\s*([)+])");
+        final Path dir;
+        final String name;
+        final Pattern call;
+
+        Bundle(Path dir, String name, String callPrefix) {
+            this.dir = dir;
+            this.name = name;
+            // the call followed by one or more string literals joined with +
+            this.call = Pattern.compile(callPrefix
+                    + "\\(\\s*(\"(?:[^\"\\\\]|\\\\.)*\"(?:\\s*\\+\\s*\"(?:[^\"\\\\]|\\\\.)*\")*)\\s*([)+])");
+        }
+
+        Path en() {
+            return dir.resolve(name + ".properties");
+        }
+
+        Path de() {
+            return dir.resolve(name + "_de.properties");
+        }
+    }
+
+    private static final Bundle[] BUNDLES = {
+        new Bundle(Paths.get("src/main/java/resources/i18n"), "JAMSBundle", "JAMS\\.i18n"),
+        new Bundle(Paths.get("../jams-ui/src/main/java/resources/doc/i18n"), "DOKUBundle", "Bundle\\.resources\\.getString")};
     private static final Pattern LITERAL = Pattern.compile("\"((?:[^\"\\\\]|\\\\.)*)\"");
 
     /**
@@ -149,26 +172,44 @@ public class I18nBundleTest {
 
     @Test
     public void englishAndGermanHaveTheSameKeys() throws IOException {
-        List<String> duplicates = new ArrayList<>();
-        Set<String> en = readKeys(I18N.resolve(EN), duplicates).keySet();
-        Set<String> de = readKeys(I18N.resolve(DE), duplicates).keySet();
-
-        Set<String> onlyEn = new TreeSet<>(en);
-        onlyEn.removeAll(de);
-        Set<String> onlyDe = new TreeSet<>(de);
-        onlyDe.removeAll(en);
-
-        assertTrue(duplicates.isEmpty(), "Keys defined twice:\n  " + String.join("\n  ", duplicates));
-        assertTrue(onlyEn.isEmpty(), "Keys missing in " + DE + ":\n  " + String.join("\n  ", onlyEn));
-        assertTrue(onlyDe.isEmpty(), "Keys missing in " + EN + ":\n  " + String.join("\n  ", onlyDe));
+        List<String> problems = new ArrayList<>();
+        for (Bundle b : BUNDLES) {
+            List<String> duplicates = new ArrayList<>();
+            Set<String> en = readKeys(b.en(), duplicates).keySet();
+            Set<String> de = readKeys(b.de(), duplicates).keySet();
+            for (String d : duplicates) {
+                problems.add("defined twice: " + d);
+            }
+            for (String k : new TreeSet<>(en)) {
+                if (!de.contains(k)) {
+                    problems.add("missing in " + b.de().getFileName() + ": " + k);
+                }
+            }
+            for (String k : new TreeSet<>(de)) {
+                if (!en.contains(k)) {
+                    problems.add("missing in " + b.en().getFileName() + ": " + k);
+                }
+            }
+        }
+        assertTrue(problems.isEmpty(), "Language files differ:\n  " + String.join("\n  ", problems));
     }
 
     @Test
     public void allKeysUsedInTheSourcesExist() throws IOException {
-        Set<String> en = readKeys(I18N.resolve(EN), new ArrayList<>()).keySet();
         Set<String> missing = new TreeSet<>();
         Set<String> composed = new TreeSet<>();
+        for (Bundle b : BUNDLES) {
+            Set<String> en = readKeys(b.en(), new ArrayList<>()).keySet();
+            checkSources(b, en, missing, composed);
+        }
+        assertTrue(missing.isEmpty(), "Keys used in the sources but missing in the language file:\n  "
+                + String.join("\n  ", missing));
+        assertTrue(composed.isEmpty(), "Keys composed from text and data (use MessageFormat with {0}):\n  "
+                + String.join("\n  ", composed));
+    }
 
+    private static void checkSources(Bundle b, Set<String> en, Set<String> missing, Set<String> composed)
+            throws IOException {
         for (Path dir : sourceDirs()) {
             List<Path> files;
             try (Stream<Path> s = Files.walk(dir)) {
@@ -186,7 +227,7 @@ public class I18nBundleTest {
                     }
                     code.append(skip ? "" : line).append('\n');
                 }
-                Matcher m = CALL.matcher(code);
+                Matcher m = b.call.matcher(code);
                 while (m.find()) {
                     StringBuilder key = new StringBuilder();
                     Matcher lit = LITERAL.matcher(m.group(1));
@@ -201,17 +242,12 @@ public class I18nBundleTest {
                     }
                     String where = "   (" + dir.getParent().getParent().getParent().getFileName() + "/" + dir.relativize(f) + ":" + line + ")";
                     if (m.group(2).equals("+")) {
-                        composed.add(key + "..." + where);
+                        composed.add(b.name + ": " + key + "..." + where);
                     } else if (!en.contains(key.toString())) {
-                        missing.add(key + where);
+                        missing.add(b.name + ": " + key + where);
                     }
                 }
             }
         }
-
-        assertTrue(missing.isEmpty(), "Keys used in the sources but missing in " + EN + ":\n  "
-                + String.join("\n  ", missing));
-        assertTrue(composed.isEmpty(), "Keys composed from text and data (use MessageFormat with {0}):\n  "
-                + String.join("\n  ", composed));
     }
 }
