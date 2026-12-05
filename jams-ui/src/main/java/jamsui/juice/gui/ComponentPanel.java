@@ -42,6 +42,7 @@ import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
+import javax.swing.JSplitPane;
 import javax.swing.JTabbedPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
@@ -356,10 +357,22 @@ public class ComponentPanel extends JPanel implements Scrollable {
 //        attrOverviewLabel.setFont(labelFont);
 //        GUIHelper.addGBComponent(componentPanel, mainLayout, new JPanel(), 0, 2, 4, 1, 1.0, 1.0);
 //        GUIHelper.addGBComponent(componentPanel, mainLayout, attrOverviewLabel, 0, 10, 4, 1, 0, 0);
-        GUIHelper.addGBComponent(componentPanel, mainLayout, tabPane, 0, 20, 4, 1, 1.0, 0.5, GridBagConstraints.BOTH, GridBagConstraints.WEST);
-//        GUIHelper.addGBComponent(componentPanel, mainLayout, new JPanel(), 0, 25, 4, 1, 1.0, 1.0);
-//        GUIHelper.addGBComponent(componentPanel, mainLayout, configLabel, 0, 27, 4, 1, 0, 0);
-        GUIHelper.addGBComponent(componentPanel, mainLayout, switchPanel, 0, 30, 4, 1, 1.0, 0.5);
+        JSplitPane attributeSplitPane = new JSplitPane(JSplitPane.VERTICAL_SPLIT, tabPane, switchPanel);
+        attributeSplitPane.setContinuousLayout(true);
+        attributeSplitPane.setResizeWeight(0.4);
+        attributeSplitPane.addComponentListener(new java.awt.event.ComponentAdapter() {
+            private boolean placed;
+
+            @Override
+            public void componentResized(java.awt.event.ComponentEvent e) {
+                if (!placed && attributeSplitPane.getHeight() > 0) {
+                    placed = true;
+                    attributeSplitPane.setDividerLocation(0.4);
+                }
+            }
+        });
+        attributeSplitPane.setBorder(BorderFactory.createEmptyBorder());
+        GUIHelper.addGBComponent(componentPanel, mainLayout, attributeSplitPane, 0, 20, 4, 1, 1.0, 1.0, GridBagConstraints.BOTH, GridBagConstraints.WEST);
 
         switchPanel.add(attributeConfigPanel, BorderLayout.CENTER);
 
