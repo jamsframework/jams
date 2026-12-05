@@ -306,6 +306,9 @@ public class JAMSui {
      * @param args The command line arguments
      */
     public static void main(String[] args) {
+        if (System.getProperty("java.net.useSystemProxies") == null) {
+            System.setProperty("java.net.useSystemProxies", "true");
+        }
 
         JAMSCmdLine cmdLine = new JAMSCmdLine(args, APP_TITLE);
 

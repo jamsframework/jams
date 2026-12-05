@@ -67,6 +67,9 @@ public class JUICE {
     private static WorkerDlg loadLibsDlg;
 
     public static void main(String args[]) {
+        if (System.getProperty("java.net.useSystemProxies") == null) {
+            System.setProperty("java.net.useSystemProxies", "true");
+        }
 
         boolean os64 = JAMSTools.is64Bit();
         boolean vm64 = System.getProperty("os.arch").endsWith("64");

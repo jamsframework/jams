@@ -63,6 +63,7 @@ class TileLoader {
     private final ThreadPoolExecutor executor;
     private final File cacheDir;
     private final Runnable onLoaded;
+    private volatile String lastError;
 
     /**
      * @param onLoaded called on the event dispatch thread when a tile has
@@ -140,6 +141,7 @@ class TileLoader {
                         Files.write(file.toPath(), data);
                     }
                 } catch (IOException ex) {
+                    reportError(ex);
                     // offline: an old tile is better than none
                     if (file.exists()) {
                         image = ImageIO.read(file);
@@ -155,11 +157,29 @@ class TileLoader {
             if (result != null) {
                 memory.put(key, result);
                 failed.remove(key);
+                lastError = null;
                 onLoaded.run();
             } else {
                 failed.put(key, System.currentTimeMillis());
             }
         });
+    }
+
+    /**
+     * @return the reason why the last tile could not be downloaded, null if
+     * the last download worked
+     */
+    String getLastError() {
+        return lastError;
+    }
+
+    private synchronized void reportError(IOException ex) {
+        String msg = ex.getClass().getSimpleName() + (ex.getMessage() != null ? ": " + ex.getMessage() : "");
+        if (!msg.equals(lastError)) {
+            java.util.logging.Logger.getLogger(TileLoader.class.getName()).warning("Map tile download failed: " + msg);
+        }
+        lastError = msg;
+        SwingUtilities.invokeLater(onLoaded);
     }
 
     private static byte[] download(String url) throws IOException {

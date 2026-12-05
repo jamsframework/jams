@@ -43,6 +43,7 @@ import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.text.MessageFormat;
 import java.util.Locale;
 import java.util.Set;
 import javax.swing.JButton;
@@ -618,6 +619,16 @@ public class MapPanel extends JPanel {
             g.fillRect(getWidth() - w, getHeight() - h, w, h);
             g.setColor(Color.DARK_GRAY);
             g.drawString(attribution, getWidth() - w + 4, getHeight() - fm.getDescent() - 1);
+        }
+
+        String error = source.hasTiles() ? tiles.getLastError() : null;
+        if (error != null) {
+            String text = MessageFormat.format(JAMS.i18n("Map_Tiles_Error"), error);
+            int w = Math.min(fm.stringWidth(text) + 8, getWidth() - 60);
+            g.setColor(new Color(255, 255, 255, 220));
+            g.fillRect(50, 10, w, h);
+            g.setColor(new Color(180, 0, 0));
+            g.drawString(text, 54, 10 + fm.getAscent() + 1);
         }
 
         if (mouse != null) {
